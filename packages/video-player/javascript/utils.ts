@@ -213,7 +213,9 @@ function shiftFrameByVideoStart(steps: Transformation[], videoStart: number): Tr
   const { so, ...firstWithoutSo } = first as Transformation & { so?: number | string };
   const frame = Number(so ?? first.startOffset ?? 0);
   if (!Number.isFinite(frame)) return steps;
-  return [{ ...firstWithoutSo, startOffset: videoStart + frame }, ...rest];
+  // Delivery accepts at most two decimals, and adding decimals can leave float noise.
+  const startOffset = Math.round((videoStart + frame) * 100) / 100;
+  return [{ ...firstWithoutSo, startOffset }, ...rest];
 }
 
 /**
