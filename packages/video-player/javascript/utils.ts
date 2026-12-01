@@ -190,10 +190,18 @@ export function resolveSourceUrlAndTransformations(
 }
 
 /**
- * The base video's start offset (`so` outside any layer) in a video URL's `tr`, or 0.
+ * The base video's start offset (`so` outside any layer), or 0. Read from the
+ * video URL the source plays, as prepareSource builds it, so a source whose
+ * trim is still in `transformation` (e.g. a playlist item) counts it too.
  */
-function baseVideoStartOffset(videoUrl: URL): number {
-  const url = new URL(videoUrl.toString());
+function baseVideoStartOffset(input: SourceOptions, opts: IKPlayerOptions): number {
+  let url: URL;
+  try {
+    const { src, transformation } = resolveSourceUrlAndTransformations(input, opts);
+    url = new URL(ikBuild({ src, urlEndpoint: '', transformation }));
+  } catch {
+    return 0;
+  }
   filterTrQueryParam(url, START_OFFSET_PARAM);
   // Each chained step trims the one before it, so their start offsets add up.
   return (url.searchParams.get('tr') ?? '').split(':').reduce((total, step) => {
@@ -241,7 +249,7 @@ export async function preparePosterSrc(
   } else {
     url.pathname = `${url.pathname.replace(/\/$/, '')}/${THUMBNAIL_SUFFIX}`;
   }
-  const videoStart = baseVideoStartOffset(url);
+  const videoStart = baseVideoStartOffset(input, opts);
   // strip all transformation parameters
   url.searchParams.delete('tr');
   posterSrcUrl = url.toString();
