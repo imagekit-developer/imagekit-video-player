@@ -10,10 +10,12 @@ const THUMBNAIL_SUFFIX = 'ik-thumbnail.jpg';
 
 const ALLOWED_TRANSFORM_PARAMS_CHAPTERS = new Set(['so', 'eo', 'du']);
 const ALLOWED_TRANSFORM_PARAMS_SUBTITLES = new Set(['so', 'eo', 'du']);
+const START_OFFSET_PARAM = new Set(['so']);
 
 /**
  * Filters the 'tr' query parameter to only include allowed transformation parameters.
  * Handles chained transformations (separated by :) and normal transformations (separated by ,).
+ * Parameters inside a layer (l-… to l-end) apply to the layer, not the base video, so they are dropped.
  * @param url - The URL to filter
  * @param allowedParams - Set of allowed transformation parameter names
  * @returns The same URL object with filtered tr parameter (mutated in place)
@@ -21,12 +23,17 @@ const ALLOWED_TRANSFORM_PARAMS_SUBTITLES = new Set(['so', 'eo', 'du']);
 export function filterTrQueryParam(url: URL, allowedParams: ReadonlySet<string>): void {
   const transformationString = url.searchParams.get('tr');
   if (transformationString) {
+    let layerDepth = 0;
     const filteredChains = transformationString.split(':').map(chain => {
       // Split each chain by comma to get individual transformation params
       const filteredParams = chain.split(',').filter(param => {
         // Extract the key (part before the first '-')
         const key = param.split('-')[0];
-        return allowedParams.has(key);
+        if (key === 'l') {
+          layerDepth = param === 'l-end' ? Math.max(0, layerDepth - 1) : layerDepth + 1;
+          return false;
+        }
+        return layerDepth === 0 && allowedParams.has(key);
       });
       return filteredParams.join(',');
     }).filter(chain => chain.length > 0);
@@ -183,6 +190,33 @@ export function resolveSourceUrlAndTransformations(
 }
 
 /**
+ * The base video's start offset (`so` outside any layer) in a video URL's `tr`, or 0.
+ */
+function baseVideoStartOffset(videoUrl: URL): number {
+  const url = new URL(videoUrl.toString());
+  filterTrQueryParam(url, START_OFFSET_PARAM);
+  // Each chained step trims the one before it, so their start offsets add up.
+  return (url.searchParams.get('tr') ?? '').split(':').reduce((total, step) => {
+    const start = Number(step.split(',')[0].slice('so-'.length));
+    return Number.isFinite(start) ? total + start : total;
+  }, 0);
+}
+
+/**
+ * Thumbnails are taken from the original video, so a poster frame of a trimmed
+ * video is moved by the trim's start offset. The frame is `startOffset`, or
+ * `so` as a raw key, in the first step.
+ */
+function shiftFrameByVideoStart(steps: Transformation[], videoStart: number): Transformation[] {
+  if (!videoStart) return steps;
+  const [first = {}, ...rest] = steps;
+  const { so, ...firstWithoutSo } = first as Transformation & { so?: number | string };
+  const frame = Number(so ?? first.startOffset ?? 0);
+  if (!Number.isFinite(frame)) return steps;
+  return [{ ...firstWithoutSo, startOffset: videoStart + frame }, ...rest];
+}
+
+/**
  * Builds a poster URL from a video source.
  * Generates default thumbnail URL if no poster is provided, or uses custom poster if specified.
  * @param input - Source options with video URL
@@ -205,16 +239,22 @@ export async function preparePosterSrc(
   } else {
     url.pathname = `${url.pathname.replace(/\/$/, '')}/${THUMBNAIL_SUFFIX}`;
   }
+  const videoStart = baseVideoStartOffset(url);
   // strip all transformation parameters
   url.searchParams.delete('tr');
   posterSrcUrl = url.toString();
 
-  if (input.poster && (input.poster.src || input.poster.transformation)) {
+  if (input.poster && input.poster.src) {
     posterSrcUrl = ikBuild({
-      src: input.poster.src ?? url.toString(),
+      src: input.poster.src,
       urlEndpoint: '',
-      transformation: input.poster.transformation!,
+      transformation: input.poster.transformation ?? [],
     });
+  } else {
+    const frameSteps = shiftFrameByVideoStart(input.poster?.transformation ?? [], videoStart);
+    if (frameSteps.length > 0) {
+      posterSrcUrl = ikBuild({ src: url.toString(), urlEndpoint: '', transformation: frameSteps });
+    }
   }
 
   if (opts.signerFn) {

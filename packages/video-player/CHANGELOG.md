@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.0-beta.9]
+
+- AI chapters and subtitles follow only the base video's trim (`so`, `eo`, `du`); trims inside a layer no longer leak into their URLs
+- The default and frame posters of a trimmed video are taken from the trimmed video instead of the original
+
 ## [1.0.0-beta.8]
 
 - Subtitles and chapters that are still being generated are now handled: the player no longer fails on a 202 response and logs that they are not ready yet
