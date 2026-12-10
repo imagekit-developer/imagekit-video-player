@@ -461,6 +461,7 @@ private final class AnalyticsTracker: AnalyticsTrackerHandle {
         case .loadStart(let sourceUrl, let sigSourceKey):
             _ = try stopCountingAtJump()
             try checkSessionRotation()
+            capturePlayerUiContext()
             let videoSourceUrl = sourceUrl
             let prevSourceUrl = viewSourceUrl
             let sourceKey = sigSourceKey?.isEmpty == false ? sigSourceKey! : videoSourceUrl
@@ -489,6 +490,7 @@ private final class AnalyticsTracker: AnalyticsTrackerHandle {
             try stateMachine.dispatch(.play, captureContext)
 
         case .playing:
+            capturePlayerUiContext()
             try stateMachine.dispatch(.playing, captureContext)
             startCounting()
             _ = readBitrate()

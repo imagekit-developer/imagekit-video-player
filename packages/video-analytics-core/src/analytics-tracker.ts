@@ -395,6 +395,7 @@ function createTracker(options: AnalyticsTrackerOptions): AnalyticsTrackerHandle
       case 'load_start': {
         stopCountingAtJump();
         checkSessionRotation();
+        capturePlayerUiContext();
         const videoSourceUrl = sig.sourceUrl;
         const prevSourceUrl = viewSourceUrl;
         const sourceKey = sig.sourceKey || videoSourceUrl;
@@ -426,6 +427,7 @@ function createTracker(options: AnalyticsTrackerOptions): AnalyticsTrackerHandle
         break;
       }
       case 'playing':
+        capturePlayerUiContext();
         stateMachine.dispatch({ type: 'playing' }, captureContext);
         startCounting();
         readBitrate();
