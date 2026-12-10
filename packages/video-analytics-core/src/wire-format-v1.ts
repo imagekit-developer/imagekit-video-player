@@ -126,6 +126,22 @@ export function truncateBytes(s: string | undefined, maxBytes: number): string |
   return s;
 }
 
+/** UTF-8 byte length, from char codes; a lone surrogate counts as its 3-byte replacement character. */
+export function utf8Length(s: string): number {
+  let bytes = 0;
+  for (let i = 0; i < s.length; i++) {
+    const code = s.charCodeAt(i);
+    const next = s.charCodeAt(i + 1);
+    if (code >= 0xd800 && code <= 0xdbff && next >= 0xdc00 && next <= 0xdfff) {
+      bytes += 4;
+      i++;
+    } else {
+      bytes += code < 0x80 ? 1 : code < 0x800 ? 2 : 3;
+    }
+  }
+  return bytes;
+}
+
 /** Encode canonical context into short-key wire shape, dropping undefined values. */
 export function encodeContextV1(context: IKAnalyticsClientContext): Record<string, unknown> {
   const out: Record<string, unknown> = {};
@@ -180,7 +196,7 @@ export function buildIngestRequestV1(
   return {
     v: WIRE_VERSION,
     b: `b_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`,
-    t: sentAtMs,
+    t: Math.trunc(sentAtMs),
     r: flushReason,
     c: encodeContextV1(context),
     e: rows,
