@@ -11,7 +11,11 @@ export type PlayerSignal =
    * the app asked for; a new view is a video change when it differs. Defaults to `sourceUrl`.
    */
   | { type: 'load_start'; sourceUrl: string; sourceKey?: string }
-  | { type: 'play' }
+  /**
+   * `catchUp`: the player was already playing when the binding attached, so the play request was
+   * missed and video startup is not measured.
+   */
+  | { type: 'play'; catchUp?: boolean }
   | { type: 'playing' }
   | { type: 'pause' }
   | { type: 'timeupdate' }

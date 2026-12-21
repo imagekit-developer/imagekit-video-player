@@ -41,6 +41,8 @@ Review each row's **Expected** column. That is the contract. Each row has a scen
 | V7 | ls 0, pl 10, err 2,000 | Startup failure; view ends `error` |
 | V8 | ls 0, pl 10, pg 510, err 5,510 | Started; playback failure; playing 5,000 |
 | V9 | ls 0, reported (non-fatal) error 500, no play | Attempt; startup failure unless the code is a business exception |
+| V10 | ls 0, catch-up pl 0, pg 36, leave 5,036 (monitor attached while playing) | Started; startup 0 (not measured); playing 5,000 |
+| V11 | ls 0, catch-up pl 0, pg 1,500, leave 6,500 (monitor attached mid-startup) | Started; startup 0 (not measured); playing 5,000 |
 
 ## 2. Playing time
 
