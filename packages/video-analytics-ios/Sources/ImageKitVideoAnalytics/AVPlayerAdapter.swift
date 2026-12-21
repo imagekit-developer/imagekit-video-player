@@ -24,11 +24,6 @@ final class AVPlayerAdapter: AnalyticsPlayer {
     let software = "AVPlayer"
     let softwareVersion = UIDevice.current.systemVersion
 
-    /// A dry buffer this close to the end is the video finishing, not a stall.
-    private static let endTolerance = 0.5
-    /// Less loaded ahead of the playhead than this, when the rate drops with auto-wait off, is a stall.
-    private static let dryBufferAhead = 0.5
-
     private weak var player: AVPlayer?
     private weak var layer: AVPlayerLayer?
     private weak var viewController: AVPlayerViewController?
@@ -40,6 +35,7 @@ final class AVPlayerAdapter: AnalyticsPlayer {
     var onPlaybackStopped: (@MainActor () -> Void)?
 
     private var playerObservations: [NSKeyValueObservation] = []
+    private var playerNotificationTokens: [NSObjectProtocol] = []
     private var itemObservations: [NSKeyValueObservation] = []
     private var itemNotificationTokens: [NSObjectProtocol] = []
     private var timeObserver: Any?
@@ -166,6 +162,13 @@ final class AVPlayerAdapter: AnalyticsPlayer {
             },
         ]
         attaching = false
+        playerNotificationTokens = [
+            NotificationCenter.default.addObserver(forName: AVPlayer.rateDidChangeNotification, object: player, queue: .main) {
+                [weak self] note in
+                let reason = note.userInfo?[AVPlayer.rateDidChangeReasonKey] as? AVPlayer.RateDidChangeReason
+                MainActor.assumeIsolated { self?.rateDidChange(reason) }
+            },
+        ]
         timeObserver = player.addPeriodicTimeObserver(
             forInterval: CMTime(value: 1, timescale: 10),
             queue: .main
@@ -181,6 +184,8 @@ final class AVPlayerAdapter: AnalyticsPlayer {
         onPlaybackStopped = nil
         playerObservations.forEach { $0.invalidate() }
         playerObservations = []
+        playerNotificationTokens.forEach { NotificationCenter.default.removeObserver($0) }
+        playerNotificationTokens = []
         detachItem()
         if let timeObserver, let owner = timeObserverPlayer {
             owner.removeTimeObserver(timeObserver)
@@ -312,36 +317,26 @@ final class AVPlayerAdapter: AnalyticsPlayer {
         observeReading()
     }
 
-    private func rateChanged(from old: Float, to new: Float) {
+    private func rateChanged(from old: Float, to _: Float) {
         guard let player, player.currentItem != nil else { return }
         observeReading()
-        if old == 0 {
-            if !detector.isSeeking, reportedStopped { reportPlay() }
-        } else if new == 0 {
-            guard !detector.isSeeking, !reportedStopped else { return }
-            if ranDryWithoutAutoWait(player) {
-                reportWaiting()
-            } else {
-                reportStopped(.pause)
-            }
-        }
+        if old == 0, !detector.isSeeking, reportedStopped { reportPlay() }
     }
 
-    /// With `automaticallyWaitsToMinimizeStalling` off, AVPlayer does not wait when the buffer runs dry:
-    /// it drops the rate to 0 and goes `.paused` with no waiting reason, so the rate change is a stall.
-    /// `isPlaybackBufferEmpty` turns true only after the rate change is observed; the loaded ranges are
-    /// already current, so a playhead at the edge of what is loaded counts as dry too.
-    private func ranDryWithoutAutoWait(_ player: AVPlayer) -> Bool {
-        guard !player.automaticallyWaitsToMinimizeStalling, let item = player.currentItem else { return false }
-        let now = player.currentTime()
-        let duration = item.duration.seconds
-        if duration.isFinite, now.seconds >= duration - Self.endTolerance { return false }
-        return item.isPlaybackBufferEmpty || bufferedAhead(item, from: now) < Self.dryBufferAhead
+    /// A rate drop with a reason was asked for (`pause()`, `rate = 0`) or forced by the system
+    /// (interruption, backgrounding): a pause. AVPlayer gives no reason when it stops by itself, at a
+    /// stall or at the end, and posts `playbackStalledNotification` or `didPlayToEndTimeNotification`
+    /// with it, which report those.
+    private func rateDidChange(_ reason: AVPlayer.RateDidChangeReason?) {
+        guard let player, player.currentItem != nil, player.rate == 0, reason != nil,
+              !detector.isSeeking, !reportedStopped
+        else { return }
+        reportStopped(.pause)
     }
 
-    private func bufferedAhead(_ item: AVPlayerItem, from now: CMTime) -> Double {
-        let range = item.loadedTimeRanges.lazy.map(\.timeRangeValue).first { CMTimeRangeContainsTime($0, time: now) }
-        return range.map { ($0.end - now).seconds } ?? 0
+    private func playbackStalled() {
+        guard !reportedStopped, !detector.isSeeking else { return }
+        reportWaiting()
     }
 
     private func timeControlStatusChanged() {
@@ -427,6 +422,13 @@ final class AVPlayerAdapter: AnalyticsPlayer {
                 MainActor.assumeIsolated {
                     guard let self, let item, item === self.observedItem else { return }
                     self.reportFatalError(error, .failedToPlayToEnd, item)
+                }
+            },
+            center.addObserver(forName: AVPlayerItem.playbackStalledNotification, object: item, queue: .main) {
+                [weak self, weak item] _ in
+                MainActor.assumeIsolated {
+                    guard let self, let item, item === self.observedItem else { return }
+                    self.playbackStalled()
                 }
             },
             center.addObserver(forName: AVPlayerItem.timeJumpedNotification, object: item, queue: .main) {

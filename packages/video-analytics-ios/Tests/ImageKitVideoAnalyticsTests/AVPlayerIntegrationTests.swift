@@ -16,6 +16,8 @@ private let bipbopHlsUrl = URL(
     string: "https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8"
 )!
 private let missingMp4Url = URL(string: "https://ik.imagekit.io/ikmedia/nonexistent-video-analytics-ios-test.mp4")!
+/// `mp4Url` whatever the client: without `f-mp4` ImageKit serves WebM to a plain URLSession request.
+private let forcedMp4Url = URL(string: mp4Url.absoluteString + "?tr=f-mp4")!
 private let shortMp4Url = URL(string: "https://ik.imagekit.io/ikmedia/docs_images/examples/Videos/example_video_2.mp4?tr=du-3")!
 
 @MainActor
@@ -257,6 +259,78 @@ final class AVPlayerIntegrationTests: XCTestCase {
         h.dispose()
 
         XCTAssertGreaterThan(h.named("viewstarted").first?.videoStartupTimeMs ?? 0, 0)
+    }
+
+    func testPauseBeforeTheFirstFrameWithAutoWaitOff() {
+        let h = Harness(mp4Url)
+        h.player.automaticallyWaitsToMinimizeStalling = false
+        h.player.play()
+        h.player.pause()
+        h.wait(2)
+        h.player.play()
+        XCTAssertNotNil(h.waitFor("playing"), "\(h.names)")
+        h.dispose()
+
+        assertSubsequence(h.names, ["play", "pause", "play", "viewstarted", "playing"])
+        XCTAssertFalse(h.names.contains("rebufferstart"), "\(h.names)")
+        XCTAssertLessThan(h.named("viewstarted").first?.videoStartupTimeMs ?? .infinity, 2000)
+    }
+
+    func testStallWithAutoWaitOffIsARebufferNotAPause() throws {
+        try assertStallIsARebuffer(autoWait: false)
+    }
+
+    func testStallWithAutoWaitOnIsARebuffer() throws {
+        try assertStallIsARebuffer(autoWait: true)
+    }
+
+    /// Playback runs into bytes the server holds back, then they arrive; with auto-wait off the app
+    /// retries `play()`, as AVPlayer does not resume by itself.
+    private func assertStallIsARebuffer(autoWait: Bool, file: StaticString = #filePath, line: UInt = #line) throws {
+        let server = try HeldMp4Server(source: forcedMp4Url, prefixBytes: 8_000_000, holdFrom: 3_000_000)
+        defer { server.stop() }
+        let h = Harness(server.url)
+        h.player.automaticallyWaitsToMinimizeStalling = autoWait
+        h.player.play()
+        XCTAssertNotNil(h.waitFor("playing"), "\(h.names)", file: file, line: line)
+        XCTAssertNotNil(h.waitFor("rebufferstart", timeout: 40), "\(h.names)", file: file, line: line)
+        server.release()
+        if !autoWait { h.player.play() }
+        XCTAssertNotNil(h.waitFor("rebufferend", timeout: 20), "\(h.names)", file: file, line: line)
+        h.wait(0.5)
+        h.dispose()
+
+        assertSubsequence(h.names, ["viewstarted", "playing", "rebufferstart", "rebufferend"], file: file, line: line)
+        XCTAssertFalse(h.names.contains("pause"), "\(h.names)", file: file, line: line)
+        XCTAssertEqual(h.named("play").count, 1, "\(h.names)", file: file, line: line)
+        XCTAssertEqual(h.named("rebufferstart").count, 1, "\(h.names)", file: file, line: line)
+    }
+
+    func testPauseMidVideoWithAutoWaitOffIsAPause() {
+        let h = Harness(mp4Url)
+        h.player.automaticallyWaitsToMinimizeStalling = false
+        h.player.play()
+        h.waitFor("playing")
+        h.wait(1.2)
+        h.player.pause()
+        h.wait(1)
+        h.player.play()
+        h.waitFor("playing", count: 2)
+        h.dispose()
+
+        assertSubsequence(h.names, ["viewstarted", "playing", "pause", "play", "playing"])
+        XCTAssertFalse(h.names.contains("rebufferstart"), "\(h.names)")
+    }
+
+    func testEndOfVideoWithAutoWaitOffIsNotAPauseOrStall() {
+        let h = Harness(shortMp4Url)
+        h.player.automaticallyWaitsToMinimizeStalling = false
+        h.player.play()
+        XCTAssertNotNil(h.waitFor("ended", timeout: 15), "\(h.names)")
+        h.wait(0.5)
+        h.dispose()
+
+        XCTAssertTrue(h.names.allSatisfy { !["pause", "rebufferstart"].contains($0) }, "\(h.names)")
     }
 
     func testPauseAndResume() {
