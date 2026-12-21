@@ -310,5 +310,88 @@
       {"t": 12700, "view": "v1", "session": "s1", "order": 11, "event": "timeupdate", "previous_event": "timeupdate", "ms_from_previous_event": 1400, "playback_time_instant_ms": 12700, "playing_time_ms": 12700, "played_delta_ms": 1400},
       {"t": 12700, "view": "v1", "session": "s1", "order": 12, "event": "viewend", "previous_event": "timeupdate", "ms_from_previous_event": 0, "playback_time_instant_ms": 12700, "playing_time_ms": 12700, "view_end_reason": "navigation"}
     ]
+  },
+  {
+    "id": "L10",
+    "title": "Same video loaded again after it ends (a replay that loads the source again)",
+    "player": {"sourceUrl": "https://ik.imagekit.io/demo/a.mp4", "durationMs": 3000},
+    "signals": [
+      {"t": 0, "type": "load_start", "src": "https://ik.imagekit.io/demo/a.mp4"},
+      {"t": 0, "type": "play"},
+      {"t": 0, "type": "playing"},
+      {"t": 3000, "type": "pause"},
+      {"t": 3000, "type": "ended"},
+      {"t": 3000, "type": "load_start", "src": "https://ik.imagekit.io/demo/a.mp4"},
+      {"t": 3000, "type": "play"},
+      {"t": 3000, "type": "playing"},
+      {"t": 6000, "type": "pause"},
+      {"t": 6000, "type": "ended"},
+      {"t": 7000, "type": "unload"}
+    ],
+    "expected": [
+      {"startupMs": 0, "playingMs": 3000, "endReason": "videochange"},
+      {"startupMs": 0, "playingMs": 3000}
+    ],
+    "rows": [
+      {"t": 0, "view": "v1", "session": "s1", "order": 1, "event": "sessioninit", "ms_from_previous_event": 0},
+      {"t": 0, "view": "v1", "session": "s1", "order": 2, "event": "playerready", "previous_event": "sessioninit", "ms_from_previous_event": 0, "player_startup_time_ms": 0, "page_load_time_ms": 0},
+      {"t": 0, "view": "v1", "session": "s1", "order": 1, "event": "viewinit", "ms_from_previous_event": 0, "video_source_url": "https://ik.imagekit.io/demo/a.mp4", "video_source_type": "mp4", "video_total_duration_ms": 3000, "playback_time_instant_ms": 0, "playing_time_ms": 0},
+      {"t": 0, "view": "v1", "session": "s1", "order": 2, "event": "play", "previous_event": "viewinit", "ms_from_previous_event": 0, "playback_time_instant_ms": 0, "playing_time_ms": 0},
+      {"t": 0, "view": "v1", "session": "s1", "order": 3, "event": "viewstarted", "previous_event": "play", "ms_from_previous_event": 0, "playback_time_instant_ms": 0, "playing_time_ms": 0, "video_startup_time_ms": 0},
+      {"t": 0, "view": "v1", "session": "s1", "order": 4, "event": "playing", "previous_event": "viewstarted", "ms_from_previous_event": 0, "playback_time_instant_ms": 0, "playing_time_ms": 0},
+      {"t": 2000, "view": "v1", "session": "s1", "order": 5, "event": "timeupdate", "previous_event": "playing", "ms_from_previous_event": 0, "playback_time_instant_ms": 2000, "playing_time_ms": 2000, "played_delta_ms": 2000},
+      {"t": 3000, "view": "v1", "session": "s1", "order": 6, "event": "timeupdate", "previous_event": "timeupdate", "ms_from_previous_event": 1000, "playback_time_instant_ms": 3000, "playing_time_ms": 3000, "played_delta_ms": 1000},
+      {"t": 3000, "view": "v1", "session": "s1", "order": 7, "event": "pause", "previous_event": "timeupdate", "ms_from_previous_event": 0, "playback_time_instant_ms": 3000, "playing_time_ms": 3000},
+      {"t": 3000, "view": "v1", "session": "s1", "order": 8, "event": "ended", "previous_event": "pause", "ms_from_previous_event": 0, "playback_time_instant_ms": 3000, "playing_time_ms": 3000},
+      {"t": 3000, "view": "v1", "session": "s1", "order": 9, "event": "viewend", "previous_event": "ended", "ms_from_previous_event": 0, "playback_time_instant_ms": 0, "playing_time_ms": 3000, "view_end_reason": "videochange"},
+      {"t": 3000, "view": "v1", "session": "s1", "order": 10, "event": "videochange", "previous_event": "viewend", "ms_from_previous_event": 0, "playback_time_instant_ms": 0, "playing_time_ms": 3000, "new_video_source_url": "https://ik.imagekit.io/demo/a.mp4", "next_playback_id": "v2"},
+      {"t": 3000, "view": "v2", "session": "s1", "order": 1, "event": "viewinit", "ms_from_previous_event": 0, "video_source_url": "https://ik.imagekit.io/demo/a.mp4", "video_source_type": "mp4", "video_total_duration_ms": 3000, "playback_time_instant_ms": 0, "playing_time_ms": 0, "previous_playback_id": "v1"},
+      {"t": 3000, "view": "v2", "session": "s1", "order": 2, "event": "play", "previous_event": "viewinit", "ms_from_previous_event": 0, "playback_time_instant_ms": 0, "playing_time_ms": 0, "previous_playback_id": "v1"},
+      {"t": 3000, "view": "v2", "session": "s1", "order": 3, "event": "viewstarted", "previous_event": "play", "ms_from_previous_event": 0, "playback_time_instant_ms": 0, "playing_time_ms": 0, "video_startup_time_ms": 0, "previous_playback_id": "v1"},
+      {"t": 3000, "view": "v2", "session": "s1", "order": 4, "event": "playing", "previous_event": "viewstarted", "ms_from_previous_event": 0, "playback_time_instant_ms": 0, "playing_time_ms": 0, "previous_playback_id": "v1"},
+      {"t": 5000, "view": "v2", "session": "s1", "order": 5, "event": "timeupdate", "previous_event": "playing", "ms_from_previous_event": 2000, "playback_time_instant_ms": 2000, "playing_time_ms": 2000, "played_delta_ms": 2000, "previous_playback_id": "v1"},
+      {"t": 6000, "view": "v2", "session": "s1", "order": 6, "event": "timeupdate", "previous_event": "timeupdate", "ms_from_previous_event": 1000, "playback_time_instant_ms": 3000, "playing_time_ms": 3000, "played_delta_ms": 1000, "previous_playback_id": "v1"},
+      {"t": 6000, "view": "v2", "session": "s1", "order": 7, "event": "pause", "previous_event": "timeupdate", "ms_from_previous_event": 0, "playback_time_instant_ms": 3000, "playing_time_ms": 3000, "previous_playback_id": "v1"},
+      {"t": 6000, "view": "v2", "session": "s1", "order": 8, "event": "ended", "previous_event": "pause", "ms_from_previous_event": 0, "playback_time_instant_ms": 3000, "playing_time_ms": 3000, "previous_playback_id": "v1"},
+      {"t": 7000, "view": "v2", "session": "s1", "order": 9, "event": "viewend", "previous_event": "ended", "ms_from_previous_event": 1000, "playback_time_instant_ms": 3000, "playing_time_ms": 3000, "view_end_reason": "navigation", "previous_playback_id": "v1"}
+    ]
+  },
+  {
+    "id": "L11",
+    "title": "Same video loaded again mid-play",
+    "player": {"sourceUrl": "https://ik.imagekit.io/demo/a.mp4"},
+    "signals": [
+      {"t": 0, "type": "load_start", "src": "https://ik.imagekit.io/demo/a.mp4"},
+      {"t": 0, "type": "play"},
+      {"t": 0, "type": "playing"},
+      {"t": 5000, "type": "load_start", "src": "https://ik.imagekit.io/demo/a.mp4"},
+      {"t": 5002, "type": "play"},
+      {"t": 5500, "type": "playing"},
+      {"t": 8000, "type": "unload"}
+    ],
+    "expected": [
+      {"startupMs": 0, "playingMs": 5000, "endReason": "videochange"},
+      {"startupMs": 498, "playingMs": 2500}
+    ],
+    "rows": [
+      {"t": 0, "view": "v1", "session": "s1", "order": 1, "event": "sessioninit", "ms_from_previous_event": 0},
+      {"t": 0, "view": "v1", "session": "s1", "order": 2, "event": "playerready", "previous_event": "sessioninit", "ms_from_previous_event": 0, "player_startup_time_ms": 0, "page_load_time_ms": 0},
+      {"t": 0, "view": "v1", "session": "s1", "order": 1, "event": "viewinit", "ms_from_previous_event": 0, "video_source_url": "https://ik.imagekit.io/demo/a.mp4", "video_source_type": "mp4", "video_total_duration_ms": 60000, "playback_time_instant_ms": 0, "playing_time_ms": 0},
+      {"t": 0, "view": "v1", "session": "s1", "order": 2, "event": "play", "previous_event": "viewinit", "ms_from_previous_event": 0, "playback_time_instant_ms": 0, "playing_time_ms": 0},
+      {"t": 0, "view": "v1", "session": "s1", "order": 3, "event": "viewstarted", "previous_event": "play", "ms_from_previous_event": 0, "playback_time_instant_ms": 0, "playing_time_ms": 0, "video_startup_time_ms": 0},
+      {"t": 0, "view": "v1", "session": "s1", "order": 4, "event": "playing", "previous_event": "viewstarted", "ms_from_previous_event": 0, "playback_time_instant_ms": 0, "playing_time_ms": 0},
+      {"t": 2000, "view": "v1", "session": "s1", "order": 5, "event": "timeupdate", "previous_event": "playing", "ms_from_previous_event": 0, "playback_time_instant_ms": 2000, "playing_time_ms": 2000, "played_delta_ms": 2000},
+      {"t": 4000, "view": "v1", "session": "s1", "order": 6, "event": "timeupdate", "previous_event": "timeupdate", "ms_from_previous_event": 2000, "playback_time_instant_ms": 4000, "playing_time_ms": 4000, "played_delta_ms": 2000},
+      {"t": 5000, "view": "v1", "session": "s1", "order": 7, "event": "timeupdate", "previous_event": "timeupdate", "ms_from_previous_event": 1000, "playback_time_instant_ms": 5000, "playing_time_ms": 5000, "played_delta_ms": 1000},
+      {"t": 5000, "view": "v1", "session": "s1", "order": 8, "event": "viewend", "previous_event": "timeupdate", "ms_from_previous_event": 0, "playback_time_instant_ms": 0, "playing_time_ms": 5000, "view_end_reason": "videochange"},
+      {"t": 5000, "view": "v1", "session": "s1", "order": 9, "event": "videochange", "previous_event": "viewend", "ms_from_previous_event": 0, "playback_time_instant_ms": 0, "playing_time_ms": 5000, "new_video_source_url": "https://ik.imagekit.io/demo/a.mp4", "next_playback_id": "v2"},
+      {"t": 5000, "view": "v2", "session": "s1", "order": 1, "event": "viewinit", "ms_from_previous_event": 0, "video_source_url": "https://ik.imagekit.io/demo/a.mp4", "video_source_type": "mp4", "video_total_duration_ms": 60000, "playback_time_instant_ms": 0, "playing_time_ms": 0, "previous_playback_id": "v1"},
+      {"t": 5002, "view": "v2", "session": "s1", "order": 2, "event": "play", "previous_event": "viewinit", "ms_from_previous_event": 2, "playback_time_instant_ms": 0, "playing_time_ms": 0, "previous_playback_id": "v1"},
+      {"t": 5500, "view": "v2", "session": "s1", "order": 3, "event": "viewstarted", "previous_event": "play", "ms_from_previous_event": 498, "playback_time_instant_ms": 0, "playing_time_ms": 0, "video_startup_time_ms": 498, "previous_playback_id": "v1"},
+      {"t": 5500, "view": "v2", "session": "s1", "order": 4, "event": "playing", "previous_event": "viewstarted", "ms_from_previous_event": 0, "playback_time_instant_ms": 0, "playing_time_ms": 0, "previous_playback_id": "v1"},
+      {"t": 7000, "view": "v2", "session": "s1", "order": 5, "event": "timeupdate", "previous_event": "playing", "ms_from_previous_event": 1500, "playback_time_instant_ms": 1500, "playing_time_ms": 1500, "played_delta_ms": 1500, "previous_playback_id": "v1"},
+      {"t": 8000, "view": "v2", "session": "s1", "order": 6, "event": "timeupdate", "previous_event": "timeupdate", "ms_from_previous_event": 1000, "playback_time_instant_ms": 2500, "playing_time_ms": 2500, "played_delta_ms": 1000, "previous_playback_id": "v1"},
+      {"t": 8000, "view": "v2", "session": "s1", "order": 7, "event": "viewend", "previous_event": "timeupdate", "ms_from_previous_event": 0, "playback_time_instant_ms": 2500, "playing_time_ms": 2500, "view_end_reason": "navigation", "previous_playback_id": "v1"}
+    ]
   }
 ]

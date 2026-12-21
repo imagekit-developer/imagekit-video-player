@@ -9,7 +9,7 @@ export type AnalyticsSignal =
   | { type: 'session_init' }
   | { type: 'session_rotated'; previousSessionId: string; videoSourceUrl?: string }
   | { type: 'player_ready'; playerStartupTimeMs: number; pageLoadTimeMs?: number }
-  | { type: 'load_start'; videoSourceUrl: string; previousVideoSourceUrl?: string; isVideoChange: boolean }
+  | { type: 'load_start'; videoSourceUrl: string; previousVideoSourceUrl?: string }
   | { type: 'play'; catchUp?: boolean }
   | { type: 'playing' }
   | { type: 'pause' }
@@ -206,7 +206,7 @@ export class AnalyticsStateMachine {
         // The first source takes the id `sessioninit` already carries.
         const playbackId = this.hasLoadedSource_ ? this.ids_.playbackId() : this.playbackId_;
         this.hasLoadedSource_ = true;
-        if (signal.isVideoChange && oldPlaybackId) {
+        if (oldPlaybackId) {
           if (this.phase_ !== 'errored') {
             closeOpenRebuffer();
             emit('viewend', { view_end_reason: 'videochange', video_source_url: signal.previousVideoSourceUrl });
@@ -220,7 +220,7 @@ export class AnalyticsStateMachine {
         // Set predecessor links for the NEW view:
         //   - videochange  → previous_playback_id = old pb, previous_session_id = '' (same session)
         //   - cold start   → both cleared
-        if (signal.isVideoChange && oldPlaybackId) {
+        if (oldPlaybackId) {
           this.previousPlaybackId_ = oldPlaybackId;
           this.previousSessionId_ = undefined;
         } else {

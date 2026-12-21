@@ -773,7 +773,7 @@ final class FixtureRunnerTests: XCTestCase {
 
     @MainActor
     func testLifecycle() throws {
-        try runFile("lifecycle.json", expectedCount: 9)
+        try runFile("lifecycle.json", expectedCount: 11)
     }
 
     func testFixtureFilesAreAllRun() throws {
@@ -781,7 +781,7 @@ final class FixtureRunnerTests: XCTestCase {
             .filter { $0.hasSuffix(".json") }
         XCTAssertEqual(Set(onDisk), Set(fixtureFiles))
         let total = try fixtureFiles.reduce(0) { $0 + (try loadFixtures($1)).count }
-        XCTAssertEqual(total, 46)
+        XCTAssertEqual(total, 48)
     }
 
     /// The TS runner replaces the global timers; here the sources are checked for any timer that

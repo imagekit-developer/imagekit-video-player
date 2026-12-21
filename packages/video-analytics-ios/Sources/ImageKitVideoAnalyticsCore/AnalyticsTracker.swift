@@ -163,7 +163,6 @@ private final class AnalyticsTracker: AnalyticsTrackerHandle {
     private var pendingRotation: PendingRotation?
     // The open view's URL, from its load_start. Every row of the view carries it.
     private var viewSourceUrl: String?
-    private var viewSourceKey: String?
     private var playedTime = PlayedTimeCounter(maxEstimateMs: analyticsMaxTimeupdateGapMs)
     private var stopTicks: (@MainActor () -> Void)?
     private var lastReportMonotonic: Double
@@ -458,24 +457,20 @@ private final class AnalyticsTracker: AnalyticsTrackerHandle {
             let pageLoadMs = platform.getPageLoadTimeMs(initMonotonicMs)
             try stateMachine.dispatch(.playerReady(playerStartupTimeMs: playerStartupMs, pageLoadTimeMs: pageLoadMs))
 
-        case .loadStart(let sourceUrl, let sigSourceKey):
+        case .loadStart(let sourceUrl):
             _ = try stopCountingAtJump()
             try checkSessionRotation()
             capturePlayerUiContext()
             let videoSourceUrl = sourceUrl
             let prevSourceUrl = viewSourceUrl
-            let sourceKey = sigSourceKey?.isEmpty == false ? sigSourceKey! : videoSourceUrl
-            let isVideoChange = !sourceKey.isEmpty && viewSourceKey?.isEmpty == false && sourceKey != viewSourceKey
 
             viewSourceUrl = videoSourceUrl
-            viewSourceKey = sourceKey
             player.resetSourceState()
 
             try stateMachine.dispatch(
                 .loadStart(
                     videoSourceUrl: videoSourceUrl,
-                    previousVideoSourceUrl: prevSourceUrl,
-                    isVideoChange: isVideoChange
+                    previousVideoSourceUrl: prevSourceUrl
                 ),
                 captureContext
             )
