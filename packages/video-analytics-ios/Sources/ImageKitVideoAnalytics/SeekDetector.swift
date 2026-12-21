@@ -13,7 +13,7 @@
 //    same seek (a burst while playing); one after it is a new seek, as on web, where a scrub over
 //    buffered media fires `seeking` / `seeked` for each position.
 //  - After the end of the item, the first reading away from the end is a seek from the end (a loop
-//    is `ended → seeking → seeked`). An item change starts over.
+//    is `ended → seeking → seeked`). An item change starts over, except a looper's next copy.
 // Positions are in seconds, wall times in monotonic ms.
 struct SeekDetector {
     enum Output: Equatable {
@@ -41,6 +41,10 @@ struct SeekDetector {
     /// Playing, at the target and agreeing with `currentTime()`: the seek finishes once the clock runs.
     private var landed = false
     private var endedPosition: Double?
+
+    var hasEnded: Bool {
+        endedPosition != nil
+    }
 
     /// Whether the adapter should `probe` every `runningProbeMs`.
     var awaitsRunningClock: Bool {

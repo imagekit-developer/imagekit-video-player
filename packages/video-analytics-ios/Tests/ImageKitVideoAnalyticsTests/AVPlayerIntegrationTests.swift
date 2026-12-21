@@ -16,6 +16,7 @@ private let bipbopHlsUrl = URL(
     string: "https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8"
 )!
 private let missingMp4Url = URL(string: "https://ik.imagekit.io/ikmedia/nonexistent-video-analytics-ios-test.mp4")!
+private let shortMp4Url = URL(string: "https://ik.imagekit.io/ikmedia/docs_images/examples/Videos/example_video_2.mp4?tr=du-3")!
 
 @MainActor
 private final class CapturingTransport: AnalyticsTransport {
@@ -41,7 +42,7 @@ private final class CapturingTransport: AnalyticsTransport {
 
 @MainActor
 private final class Harness {
-    let player = AVPlayer()
+    let player: AVPlayer
     let transport = CapturingTransport()
     let platform: IOSPlatform
     private let surface: PlayerSurface
@@ -52,8 +53,10 @@ private final class Harness {
         _ url: URL?,
         surface: PlayerSurface = .size(CGSize(width: 390, height: 219)),
         backgroundTasks: BackgroundTasks = .application,
-        attach: Bool = true
+        attach: Bool = true,
+        player: AVPlayer = AVPlayer()
     ) {
+        self.player = player
         self.surface = surface
         player.isMuted = true
         platform = IOSPlatform(transport: transport, backgroundTasks: backgroundTasks)
@@ -390,6 +393,45 @@ final class AVPlayerIntegrationTests: XCTestCase {
         XCTAssertEqual(h.named("seeking").last?.fromPositionMs ?? 0, duration * 1000, accuracy: 100)
         XCTAssertEqual(h.named("seeked").last?.toPositionMs ?? 0, 0, accuracy: 300)
         XCTAssertEqual(h.named("viewinit").count, 1)
+    }
+
+    func testLooperLoopsInOneView() throws {
+        let queue = AVQueuePlayer()
+        let looper = AVPlayerLooper(player: queue, templateItem: AVPlayerItem(url: shortMp4Url))
+        let h = Harness(nil, player: queue)
+        queue.play()
+        XCTAssertNotNil(h.waitFor("playing", count: 4, timeout: 40), "\(h.names)")
+        h.dispose()
+        withExtendedLifetime(looper) {}
+
+        XCTAssertEqual(h.named("viewinit").count, 1, "\(h.names)")
+        XCTAssertEqual(h.named("viewend").count, 1, "\(h.names)")
+        XCTAssertEqual(h.named("viewend").first?.viewEndReason, .dispose)
+        XCTAssertTrue(h.named("videochange").isEmpty, "\(h.names)")
+        XCTAssertGreaterThanOrEqual(h.named("ended").count, 3, "\(h.names)")
+        XCTAssertEqual(h.named("seeking").count, h.named("ended").count, "\(h.names)")
+        assertSubsequence(h.names, ["ended", "seeking", "seeked", "play", "playing", "ended", "seeking", "seeked", "play", "playing"])
+        for seeking in h.named("seeking") {
+            XCTAssertEqual(seeking.fromPositionMs ?? 0, 3000, accuracy: 300)
+        }
+        for seeked in h.named("seeked") {
+            XCTAssertEqual(seeked.toPositionMs ?? 0, 0, accuracy: 300)
+        }
+    }
+
+    func testSameUrlAfterTheEndIsANewView() throws {
+        let h = Harness(shortMp4Url)
+        h.player.play()
+        XCTAssertNotNil(h.waitFor("ended", timeout: 25), "\(h.names)")
+        h.player.replaceCurrentItem(with: AVPlayerItem(url: shortMp4Url))
+        h.player.play()
+        XCTAssertNotNil(h.waitFor("playing", count: 2, timeout: 25), "\(h.names)")
+        h.dispose()
+
+        let views = h.named("viewinit")
+        XCTAssertEqual(views.count, 2, "\(h.names)")
+        XCTAssertNotEqual(views.first?.playbackId, views.last?.playbackId)
+        XCTAssertTrue(h.named("seeking").isEmpty, "\(h.names)")
     }
 
     func testRate2x() throws {

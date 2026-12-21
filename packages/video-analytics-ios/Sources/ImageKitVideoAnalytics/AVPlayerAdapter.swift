@@ -270,8 +270,13 @@ final class AVPlayerAdapter: AnalyticsPlayer {
 
     private func currentItemChanged() {
         guard listener != nil, let player else { return }
+        let previousAsset = observedItem?.asset
         detachItem()
         let item = player.currentItem
+        if let item, let previousAsset, item.asset === previousAsset, detector.hasEnded {
+            continueLoop(item)
+            return
+        }
         detector.reset(position: item == nil ? nil : currentSeconds(), rate: currentRate(), nowMs: monotonicNow())
         guard let item else { return }
         reportedStopped = true
@@ -283,6 +288,15 @@ final class AVPlayerAdapter: AnalyticsPlayer {
         emit(.loadStart(sourceUrl: url))
         attachItem(item)
         if player.rate != 0 { reportPlay(catchUp: attaching) }
+    }
+
+    /// `AVPlayerLooper` queues copies of one item, which share its asset; an app replaying the same URL
+    /// makes a new asset. So the next copy after the end is a loop, reported as one on web: the same
+    /// view, `ended → seeking → seeked` back to the start.
+    private func continueLoop(_ item: AVPlayerItem) {
+        errorReported = false
+        attachItem(item)
+        observeReading()
     }
 
     private func rateChanged(from old: Float, to new: Float) {
