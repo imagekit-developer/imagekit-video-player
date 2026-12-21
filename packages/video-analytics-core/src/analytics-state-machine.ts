@@ -10,7 +10,7 @@ export type AnalyticsSignal =
   | { type: 'session_rotated'; previousSessionId: string; videoSourceUrl?: string }
   | { type: 'player_ready'; playerStartupTimeMs: number; pageLoadTimeMs?: number }
   | { type: 'load_start'; videoSourceUrl: string; previousVideoSourceUrl?: string; isVideoChange: boolean }
-  | { type: 'play' }
+  | { type: 'play'; catchUp?: boolean }
   | { type: 'playing' }
   | { type: 'pause' }
   | { type: 'timeupdate'; playbackTimeMs: number; playingTimeMs: number; playedDeltaMs: number; bitrate?: number }
@@ -77,7 +77,8 @@ export class AnalyticsStateMachine {
   private seekOpen_ = false;
   private seekStartMonotonic_ = 0;
   private phaseBeforeSeek_: PlaybackPhase | null = null;
-  // Video startup is measured from the view's last `play`, or from its `load_start` if it has none.
+  // Video startup is measured from the view's last `play`, or from its `load_start` if it has none;
+  // null after a catch-up `play` (unmeasured).
   private playStartMonotonic_: number | null = null;
   private lastEventMonotonic_ = 0;
   private lastEventName_: IKAnalyticsEventName | null = null;
@@ -235,7 +236,7 @@ export class AnalyticsStateMachine {
         if (this.phase_ === 'disposed' || this.phase_ === 'errored') return;
         if (this.phase_ === 'idle') return; // must have viewopen first
         // Replay/loop after 'ended'; same view, no duplicate viewstarted.
-        this.playStartMonotonic_ = now;
+        this.playStartMonotonic_ = signal.catchUp ? null : now;
         emit('play', {});
         this.phase_ = 'play_requested';
         return;
@@ -245,7 +246,7 @@ export class AnalyticsStateMachine {
         if (!this.hasEmittedViewStarted_) {
           this.hasEmittedViewStarted_ = true;
           if (this.previousSessionId_ || this.playStartMonotonic_ === null) {
-            // Warm resume: not a startup. The server ignores it (previous_session_id is set).
+            // Not measured: a warm resume (excluded by previous_session_id) or a late attach.
             emit('viewstarted', { video_startup_time_ms: 0 });
           } else {
             const videoStartupMs = Math.round(now - this.playStartMonotonic_);

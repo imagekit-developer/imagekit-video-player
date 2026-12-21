@@ -422,7 +422,7 @@ function createTracker(options: AnalyticsTrackerOptions): AnalyticsTrackerHandle
       }
       case 'play': {
         checkSessionRotation();
-        stateMachine.dispatch({ type: 'play' }, captureContext);
+        stateMachine.dispatch({ type: 'play', catchUp: sig.catchUp }, captureContext);
         break;
       }
       case 'playing':
