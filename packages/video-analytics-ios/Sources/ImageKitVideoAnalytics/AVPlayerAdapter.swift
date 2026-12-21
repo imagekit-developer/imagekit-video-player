@@ -56,8 +56,10 @@ final class AVPlayerAdapter: AnalyticsPlayer {
     private var waitingReported = false
     private var hasPlayedItem = false
     private var errorReported = false
-    /// True while `start()` reads the current item: a player already playing then is a catch-up `play`.
+    /// True while `start()` reads the current item.
     private var attaching = false
+    /// The item had already played when `start()` read it: the view's first `play` is a catch-up.
+    private var catchUpPending = false
 
     private var sourceGeneration = 0
     private var videoCodec: String?
@@ -249,7 +251,9 @@ final class AVPlayerAdapter: AnalyticsPlayer {
         }
     }
 
-    private func reportPlay(catchUp: Bool = false) {
+    private func reportPlay() {
+        let catchUp = catchUpPending
+        catchUpPending = false
         reportedStopped = false
         playingPending = true
         playingFrom = currentSeconds()
@@ -278,6 +282,7 @@ final class AVPlayerAdapter: AnalyticsPlayer {
             return
         }
         detector.reset(position: item == nil ? nil : currentSeconds(), rate: currentRate(), nowMs: monotonicNow())
+        catchUpPending = false
         guard let item else { return }
         reportedStopped = true
         playingPending = false
@@ -287,7 +292,15 @@ final class AVPlayerAdapter: AnalyticsPlayer {
         let url = (item.asset as? AVURLAsset)?.url.absoluteString ?? ""
         emit(.loadStart(sourceUrl: url))
         attachItem(item)
-        if player.rate != 0 { reportPlay(catchUp: attaching) }
+        catchUpPending = attaching && Self.hasPlayed(item)
+        if player.rate != 0 { reportPlay() }
+    }
+
+    /// Whether the item played before the monitor attached, so its startup was missed. A rate set by
+    /// `play()` or a seek to a resume point does not count: `durationWatched` stays -1 or 0 until the
+    /// playhead actually runs, and keeps its value after a pause.
+    private static func hasPlayed(_ item: AVPlayerItem) -> Bool {
+        item.accessLog()?.events.contains { $0.durationWatched > 0 } == true
     }
 
     /// `AVPlayerLooper` queues copies of one item, which share its asset; an app replaying the same URL

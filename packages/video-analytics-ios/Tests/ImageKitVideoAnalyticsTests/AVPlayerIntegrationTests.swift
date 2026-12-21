@@ -218,6 +218,47 @@ final class AVPlayerIntegrationTests: XCTestCase {
         XCTAssertEqual(h.named("viewstarted").first?.videoStartupTimeMs, 0)
     }
 
+    func testPlayThenMonitorIsMeasured() {
+        let h = Harness(mp4Url, attach: false)
+        h.player.play()
+        h.attach()
+        XCTAssertNotNil(h.waitFor("playing"), "\(h.names)")
+        h.dispose()
+
+        XCTAssertEqual(h.named("play").count, 1, "\(h.names)")
+        XCTAssertGreaterThan(h.named("viewstarted").first?.videoStartupTimeMs ?? 0, 20)
+    }
+
+    func testAttachWhilePausedMidVideoDoesNotMeasureTheResume() {
+        let h = Harness(mp4Url, attach: false)
+        h.player.play()
+        XCTAssertTrue(h.waitUntil(25) { h.player.timeControlStatus == .playing && h.seconds() > 1 })
+        h.player.pause()
+        h.wait(0.3)
+        h.attach()
+        h.wait(0.3)
+        XCTAssertFalse(h.names.contains("play"), "\(h.names)")
+        h.player.play()
+        XCTAssertNotNil(h.waitFor("playing"), "\(h.names)")
+        h.dispose()
+
+        XCTAssertEqual(h.named("viewstarted").first?.videoStartupTimeMs, 0)
+    }
+
+    func testAttachAtAResumePointIsMeasured() {
+        let h = Harness(mp4Url, attach: false)
+        h.waitReady()
+        let seeked = Completion()
+        h.player.seek(to: CMTime(seconds: 5, preferredTimescale: 600), completionHandler: seeked.handler)
+        XCTAssertTrue(h.waitUntil(10) { seeked.ms != nil })
+        h.attach()
+        h.player.play()
+        XCTAssertNotNil(h.waitFor("playing"), "\(h.names)")
+        h.dispose()
+
+        XCTAssertGreaterThan(h.named("viewstarted").first?.videoStartupTimeMs ?? 0, 0)
+    }
+
     func testPauseAndResume() {
         let h = Harness(mp4Url)
         h.player.play()
