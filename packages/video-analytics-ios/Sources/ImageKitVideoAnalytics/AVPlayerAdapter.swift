@@ -24,6 +24,11 @@ final class AVPlayerAdapter: AnalyticsPlayer {
     let software = "AVPlayer"
     let softwareVersion = UIDevice.current.systemVersion
 
+    /// A dry buffer this close to the end is the video finishing, not a stall.
+    private static let endTolerance = 0.5
+    /// Less loaded ahead of the playhead than this, when the rate drops with auto-wait off, is a stall.
+    private static let dryBufferAhead = 0.5
+
     private weak var player: AVPlayer?
     private weak var layer: AVPlayerLayer?
     private weak var viewController: AVPlayerViewController?
@@ -282,8 +287,30 @@ final class AVPlayerAdapter: AnalyticsPlayer {
         if old == 0 {
             if !detector.isSeeking, reportedStopped { reportPlay() }
         } else if new == 0 {
-            if !detector.isSeeking, !reportedStopped { reportStopped(.pause) }
+            guard !detector.isSeeking, !reportedStopped else { return }
+            if ranDryWithoutAutoWait(player) {
+                reportWaiting()
+            } else {
+                reportStopped(.pause)
+            }
         }
+    }
+
+    /// With `automaticallyWaitsToMinimizeStalling` off, AVPlayer does not wait when the buffer runs dry:
+    /// it drops the rate to 0 and goes `.paused` with no waiting reason, so the rate change is a stall.
+    /// `isPlaybackBufferEmpty` turns true only after the rate change is observed; the loaded ranges are
+    /// already current, so a playhead at the edge of what is loaded counts as dry too.
+    private func ranDryWithoutAutoWait(_ player: AVPlayer) -> Bool {
+        guard !player.automaticallyWaitsToMinimizeStalling, let item = player.currentItem else { return false }
+        let now = player.currentTime()
+        let duration = item.duration.seconds
+        if duration.isFinite, now.seconds >= duration - Self.endTolerance { return false }
+        return item.isPlaybackBufferEmpty || bufferedAhead(item, from: now) < Self.dryBufferAhead
+    }
+
+    private func bufferedAhead(_ item: AVPlayerItem, from now: CMTime) -> Double {
+        let range = item.loadedTimeRanges.lazy.map(\.timeRangeValue).first { CMTimeRangeContainsTime($0, time: now) }
+        return range.map { ($0.end - now).seconds } ?? 0
     }
 
     private func timeControlStatusChanged() {
@@ -291,8 +318,14 @@ final class AVPlayerAdapter: AnalyticsPlayer {
         observeReading()
         guard player.timeControlStatus == .waitingToPlayAtSpecifiedRate,
               player.reasonForWaitingToPlay == .toMinimizeStalls,
-              hasPlayedItem, !reportedStopped, !waitingReported, !detector.isSeeking
+              !reportedStopped, !detector.isSeeking
         else { return }
+        reportWaiting()
+    }
+
+    /// Before the first `playing` a stall is still startup, so only `playingPending` stays set.
+    private func reportWaiting() {
+        guard hasPlayedItem, !waitingReported else { return }
         waitingReported = true
         playingPending = true
         playingFrom = currentSeconds()
