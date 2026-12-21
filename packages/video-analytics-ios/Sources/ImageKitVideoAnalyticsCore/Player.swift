@@ -12,9 +12,9 @@ package struct AnalyticsErrorInfo: Sendable {
 
 package enum PlayerSignal: Sendable {
     case playerReady
-    /// `sourceUrl` is the URL being played, reported on every row. `sourceKey` identifies the source
-    /// the app asked for; a new view is a video change when it differs. Defaults to `sourceUrl`.
-    case loadStart(sourceUrl: String, sourceKey: String? = nil)
+    /// `sourceUrl` is the URL being played, reported on every row. Every loadStart opens a new view
+    /// and ends the open one as a video change, even when the URL is the same.
+    case loadStart(sourceUrl: String)
     /// `catchUp`: the player was already playing when the binding attached, so the play request was
     /// missed and video startup is not measured.
     case play(catchUp: Bool = false)

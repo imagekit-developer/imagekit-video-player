@@ -5,7 +5,7 @@ package enum AnalyticsSignal {
     case sessionInit
     case sessionRotated(previousSessionId: String, videoSourceUrl: String?)
     case playerReady(playerStartupTimeMs: Double, pageLoadTimeMs: Double?)
-    case loadStart(videoSourceUrl: String, previousVideoSourceUrl: String?, isVideoChange: Bool)
+    case loadStart(videoSourceUrl: String, previousVideoSourceUrl: String?)
     case play(catchUp: Bool)
     case playing
     case pause
@@ -215,13 +215,13 @@ package final class AnalyticsStateMachine {
                 playerStartupTimeMs: playerStartupTimeMs
             ))
 
-        case .loadStart(let videoSourceUrl, let previousVideoSourceUrl, let isVideoChange):
+        case .loadStart(let videoSourceUrl, let previousVideoSourceUrl):
             if phase == .disposed { return }
             let oldPlaybackId = hasView ? playbackId : nil
             // The first source takes the id `sessioninit` already carries.
             let newPlaybackId = hasLoadedSource ? ids.playbackId() : playbackId
             hasLoadedSource = true
-            let isLinkedChange = isVideoChange && oldPlaybackId?.isEmpty == false
+            let isLinkedChange = oldPlaybackId?.isEmpty == false
             if isLinkedChange {
                 if phase != .errored {
                     try closeOpenRebuffer()
