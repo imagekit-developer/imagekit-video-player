@@ -35,6 +35,7 @@ interface FixtureSignal {
   code?: string;
   bitrate?: number;
   rate?: number;
+  catchUp?: boolean;
 }
 
 interface ViewMetrics {
@@ -363,7 +364,7 @@ function applySignal(
       player.load(s.src ?? player.sourceUrl);
       return player.emit({ type: 'load_start', sourceUrl: player.sourceUrl });
     case 'play':
-      return player.emit({ type: 'play' });
+      return player.emit({ type: 'play', catchUp: s.catchUp });
     case 'playing':
       player.start();
       return player.emit({ type: 'playing' });

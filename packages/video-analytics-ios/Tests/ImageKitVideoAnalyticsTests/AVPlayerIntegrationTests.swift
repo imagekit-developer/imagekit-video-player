@@ -44,20 +44,27 @@ private final class Harness {
     let player = AVPlayer()
     let transport = CapturingTransport()
     let platform: IOSPlatform
+    private let surface: PlayerSurface
     private(set) var events: [AnalyticsEvent] = []
     private(set) var monitor: ImageKitVideoAnalytics.Monitor!
 
     init(
         _ url: URL?,
         surface: PlayerSurface = .size(CGSize(width: 390, height: 219)),
-        backgroundTasks: BackgroundTasks = .application
+        backgroundTasks: BackgroundTasks = .application,
+        attach: Bool = true
     ) {
+        self.surface = surface
         player.isMuted = true
         platform = IOSPlatform(transport: transport, backgroundTasks: backgroundTasks)
         platform.logObserver = { [weak self] _, _, data in
             if let event = data as? AnalyticsEvent { self?.events.append(event) }
         }
         if let url { player.replaceCurrentItem(with: AVPlayerItem(url: url)) }
+        if attach { self.attach() }
+    }
+
+    func attach() {
         monitor = ImageKitVideoAnalytics.monitor(
             player: player,
             surface: surface,
@@ -194,6 +201,18 @@ final class AVPlayerIntegrationTests: XCTestCase {
         XCTAssertEqual(context["url"] as? String, "")
         XCTAssertEqual((context["pw"] as? NSNumber)?.doubleValue, 390)
         XCTAssertTrue((context["ua"] as? String)?.hasPrefix("Mozilla/5.0 (iPhone; CPU iPhone OS ") == true)
+    }
+
+    func testLateAttachDoesNotMeasureStartup() throws {
+        let h = Harness(mp4Url, attach: false)
+        h.player.play()
+        XCTAssertTrue(h.waitUntil(25) { h.player.timeControlStatus == .playing && h.seconds() > 1 })
+        h.attach()
+        XCTAssertNotNil(h.waitFor("playing"), "\(h.names)")
+        h.dispose()
+
+        XCTAssertEqual(Array(h.names.prefix(6)), ["sessioninit", "playerready", "viewinit", "play", "viewstarted", "playing"])
+        XCTAssertEqual(h.named("viewstarted").first?.videoStartupTimeMs, 0)
     }
 
     func testPauseAndResume() {

@@ -6,7 +6,7 @@ package enum AnalyticsSignal {
     case sessionRotated(previousSessionId: String, videoSourceUrl: String?)
     case playerReady(playerStartupTimeMs: Double, pageLoadTimeMs: Double?)
     case loadStart(videoSourceUrl: String, previousVideoSourceUrl: String?, isVideoChange: Bool)
-    case play
+    case play(catchUp: Bool)
     case playing
     case pause
     case timeupdate(playbackTimeMs: Double, playingTimeMs: Double, playedDeltaMs: Double, bitrate: Double?)
@@ -89,7 +89,8 @@ package final class AnalyticsStateMachine {
     private var seekOpen = false
     private var seekStartMonotonic: Double = 0
     private var phaseBeforeSeek: PlaybackPhase?
-    // Video startup is measured from the view's last `play`, or from its `load_start` if it has none.
+    // Video startup is measured from the view's last `play`, or from its `load_start` if it has none;
+    // nil after a catch-up `play` (unmeasured).
     private var playStartMonotonic: Double?
     private var lastEventMonotonic: Double = 0
     private var lastEventName: IKAnalyticsEventName?
@@ -246,11 +247,11 @@ package final class AnalyticsStateMachine {
             playStartMonotonic = now
             try emit(.viewinit, AnalyticsEventFields(videoSourceUrl: videoSourceUrl, playingTimeMs: 0))
 
-        case .play:
+        case .play(let catchUp):
             if phase == .disposed || phase == .errored { return }
             if phase == .idle { return } // must have viewopen first
             // Replay/loop after 'ended'; same view, no duplicate viewstarted.
-            playStartMonotonic = now
+            playStartMonotonic = catchUp ? nil : now
             try emit(.play)
             phase = .playRequested
 
@@ -259,7 +260,7 @@ package final class AnalyticsStateMachine {
             if !hasEmittedViewStarted {
                 hasEmittedViewStarted = true
                 if previousSessionId?.isEmpty == false || playStartMonotonic == nil {
-                    // Warm resume: not a startup. The server ignores it (previous_session_id is set).
+                    // Not measured: a warm resume (excluded by previous_session_id) or a late attach.
                     try emit(.viewstarted, AnalyticsEventFields(videoStartupTimeMs: 0))
                 } else {
                     let videoStartupMs = jsRound(now - playStartMonotonic!)

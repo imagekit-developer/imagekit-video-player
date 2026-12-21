@@ -6,7 +6,7 @@ show for it, and `rows`: every row the tracker sent for it.
 
 | File | Rows |
 |---|---|
-| `views.json` | V1–V9 |
+| `views.json` | V1–V11 |
 | `playing-time.json` | P1–P8 |
 | `rebuffering.json` | R1–R8 |
 | `seeking.json` | S1–S10 |
@@ -53,7 +53,8 @@ scenarios run whose rows changed (review the diff: it shows exactly which rows c
 | Signal | Effect |
 |---|---|
 | `load_start` (`src`) | New source, playhead 0, then the signal |
-| `play`, `playing`, `pause`, `waiting`, `ended` | The player signal (`playing` starts the playhead) |
+| `play` (`catchUp`) | The player signal; `catchUp: true` for a binding that attached while the player was already playing |
+| `playing`, `pause`, `waiting`, `ended` | The player signal (`playing` starts the playhead) |
 | `seeking` (`to`, `from`) | Playhead jumps to `to` ms before the signal, as browsers report it; `from` (ms) is sent as the signal's `fromTime` |
 | `seeked` | The player signal |
 | `jump` (`to`) | Playhead jumps to `to` ms with no signal (AVPlayer: a seek not noticed yet) |
