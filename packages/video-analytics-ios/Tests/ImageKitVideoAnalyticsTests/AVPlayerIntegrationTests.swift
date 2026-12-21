@@ -306,6 +306,30 @@ final class AVPlayerIntegrationTests: XCTestCase {
         XCTAssertEqual(h.named("rebufferstart").count, 1, "\(h.names)", file: file, line: line)
     }
 
+    /// The seek lands in bytes the server holds back, so AVPlayer waits for them as for a stall.
+    func testSeekIntoUnloadedRangeIsASeekNotARebuffer() throws {
+        let server = try HeldMp4Server(source: forcedMp4Url, prefixBytes: 8_000_000, holdFrom: 3_000_000)
+        defer { server.stop() }
+        let h = Harness(server.url)
+        h.player.automaticallyWaitsToMinimizeStalling = false
+        h.player.play()
+        XCTAssertNotNil(h.waitFor("playing"), "\(h.names)")
+        h.wait(1)
+        h.player.seek(to: CMTime(seconds: 30, preferredTimescale: 600))
+        XCTAssertNotNil(h.waitFor("seeking", timeout: 5), "\(h.names)")
+        h.wait(2)
+        server.release()
+        if h.player.rate == 0 { h.player.play() }
+        XCTAssertNotNil(h.waitFor("seeked", timeout: 20), "\(h.names)")
+        XCTAssertTrue(h.waitUntil(10) { h.seconds() > 31 }, "\(h.names)")
+        h.dispose()
+
+        assertSubsequence(h.names, ["viewstarted", "playing", "seeking", "seeked"])
+        XCTAssertGreaterThan(h.named("seeked").first?.seekTimeMs ?? 0, 1500, "the seek waited for the held bytes")
+        XCTAssertFalse(h.names.contains("rebufferstart"), "\(h.names)")
+        XCTAssertFalse(h.names.contains("pause"), "\(h.names)")
+    }
+
     func testPauseMidVideoWithAutoWaitOffIsAPause() {
         let h = Harness(mp4Url)
         h.player.automaticallyWaitsToMinimizeStalling = false

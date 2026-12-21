@@ -335,6 +335,7 @@ final class AVPlayerAdapter: AnalyticsPlayer {
     }
 
     private func playbackStalled() {
+        observeReading()
         guard !reportedStopped, !detector.isSeeking else { return }
         reportWaiting()
     }
