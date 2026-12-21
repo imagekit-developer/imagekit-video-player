@@ -15,7 +15,9 @@ package enum PlayerSignal: Sendable {
     /// `sourceUrl` is the URL being played, reported on every row. `sourceKey` identifies the source
     /// the app asked for; a new view is a video change when it differs. Defaults to `sourceUrl`.
     case loadStart(sourceUrl: String, sourceKey: String? = nil)
-    case play
+    /// `catchUp`: the player was already playing when the binding attached, so the play request was
+    /// missed and video startup is not measured.
+    case play(catchUp: Bool = false)
     case playing
     case pause
     case timeupdate

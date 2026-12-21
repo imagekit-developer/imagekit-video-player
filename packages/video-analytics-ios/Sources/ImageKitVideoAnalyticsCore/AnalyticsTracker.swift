@@ -484,9 +484,9 @@ private final class AnalyticsTracker: AnalyticsTrackerHandle {
             resumeCountingAfterSeek = false
             lastReportMonotonic = clock.monotonicNow()
 
-        case .play:
+        case .play(let catchUp):
             try checkSessionRotation()
-            try stateMachine.dispatch(.play, captureContext)
+            try stateMachine.dispatch(.play(catchUp: catchUp), captureContext)
 
         case .playing:
             try stateMachine.dispatch(.playing, captureContext)

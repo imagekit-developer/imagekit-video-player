@@ -56,6 +56,8 @@ final class AVPlayerAdapter: AnalyticsPlayer {
     private var waitingReported = false
     private var hasPlayedItem = false
     private var errorReported = false
+    /// True while `start()` reads the current item: a player already playing then is a catch-up `play`.
+    private var attaching = false
 
     private var sourceGeneration = 0
     private var videoCodec: String?
@@ -145,6 +147,7 @@ final class AVPlayerAdapter: AnalyticsPlayer {
     /// Starts observing; the current item, if any, opens a view.
     func start() {
         guard listener != nil, let player else { return }
+        attaching = true
         playerObservations = [
             player.observe(\.currentItem, options: [.initial, .new]) { [weak self] _, _ in
                 onMain { self?.currentItemChanged() }
@@ -160,6 +163,7 @@ final class AVPlayerAdapter: AnalyticsPlayer {
                 onMain { self?.timeControlStatusChanged() }
             },
         ]
+        attaching = false
         timeObserver = player.addPeriodicTimeObserver(
             forInterval: CMTime(value: 1, timescale: 10),
             queue: .main
@@ -245,11 +249,11 @@ final class AVPlayerAdapter: AnalyticsPlayer {
         }
     }
 
-    private func reportPlay() {
+    private func reportPlay(catchUp: Bool = false) {
         reportedStopped = false
         playingPending = true
         playingFrom = currentSeconds()
-        emit(.play)
+        emit(.play(catchUp: catchUp))
     }
 
     private func reportStopped(_ signal: PlayerSignal) {
@@ -278,7 +282,7 @@ final class AVPlayerAdapter: AnalyticsPlayer {
         let url = (item.asset as? AVURLAsset)?.url.absoluteString ?? ""
         emit(.loadStart(sourceUrl: url))
         attachItem(item)
-        if player.rate != 0 { reportPlay() }
+        if player.rate != 0 { reportPlay(catchUp: attaching) }
     }
 
     private func rateChanged(from old: Float, to new: Float) {

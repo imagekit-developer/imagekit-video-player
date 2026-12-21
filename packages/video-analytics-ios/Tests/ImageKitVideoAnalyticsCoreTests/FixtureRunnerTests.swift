@@ -31,6 +31,7 @@ private struct FixtureSignal {
     var code: String?
     var bitrate: Double?
     var rate: Double?
+    var catchUp: Bool?
 
     init(_ json: [String: Any]) {
         t = (json["t"] as! NSNumber).doubleValue
@@ -38,6 +39,7 @@ private struct FixtureSignal {
         src = json["src"] as? String
         to = (json["to"] as? NSNumber)?.doubleValue
         from = (json["from"] as? NSNumber)?.doubleValue
+        catchUp = json["catchUp"] as? Bool
         code = json["code"] as? String
         bitrate = (json["bitrate"] as? NSNumber)?.doubleValue
         rate = (json["rate"] as? NSNumber)?.doubleValue
@@ -431,7 +433,7 @@ private func applySignal(
         player.load(s.src ?? player.sourceUrl)
         player.emit(.loadStart(sourceUrl: player.sourceUrl))
     case "play":
-        player.emit(.play)
+        player.emit(.play(catchUp: s.catchUp ?? false))
     case "playing":
         player.start()
         player.emit(.playing)
@@ -751,7 +753,7 @@ final class FixtureRunnerTests: XCTestCase {
 
     @MainActor
     func testViews() throws {
-        try runFile("views.json", expectedCount: 9)
+        try runFile("views.json", expectedCount: 11)
     }
 
     @MainActor
@@ -779,7 +781,7 @@ final class FixtureRunnerTests: XCTestCase {
             .filter { $0.hasSuffix(".json") }
         XCTAssertEqual(Set(onDisk), Set(fixtureFiles))
         let total = try fixtureFiles.reduce(0) { $0 + (try loadFixtures($1)).count }
-        XCTAssertEqual(total, 44)
+        XCTAssertEqual(total, 46)
     }
 
     /// The TS runner replaces the global timers; here the sources are checked for any timer that
