@@ -645,7 +645,7 @@ class FixtureRunnerTest {
     fun fixtureFilesAreAllRun() {
         val onDisk = fixturesDirectory.list()!!.filter { it.endsWith(".json") }.toSet()
         assertEquals(fixtureFiles.toSet(), onDisk)
-        assertEquals(46, fixtureFiles.sumOf { loadFixtures(it).size })
+        assertEquals(48, fixtureFiles.sumOf { loadFixtures(it).size })
     }
 
     /** The TS runner replaces the global timers; here the sources are checked for any timer that bypasses `clock.schedule`. */
