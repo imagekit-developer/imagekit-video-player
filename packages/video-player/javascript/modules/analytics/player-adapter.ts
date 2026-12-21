@@ -26,8 +26,7 @@ function toErrorInfo(err: unknown): AnalyticsErrorInfo {
 
 export function createVideoJsAnalyticsPlayer(
   player: Player,
-  getCurrentSource: () => SourceOptions | null,
-  getSourceKey: () => string
+  getCurrentSource: () => SourceOptions | null
 ): AnalyticsPlayer {
   const playerAny = player as any;
   let loadSource: SourceOptions | null = null;
@@ -89,7 +88,7 @@ export function createVideoJsAnalyticsPlayer(
       announcedSource = source;
       renderedBitrate = undefined;
       loadSource = source;
-      onSignal({ type: 'load_start', sourceUrl: sourceUrl || source?.src || '', sourceKey: getSourceKey() });
+      onSignal({ type: 'load_start', sourceUrl: sourceUrl || source?.src || '' });
     };
     on('ikplayheld', (_event: unknown, data?: { sourceUrl?: string }) => {
       announceLoadStart(data?.sourceUrl);
@@ -120,7 +119,6 @@ export function createVideoJsAnalyticsPlayer(
       onSignal({
         type: 'load_start',
         sourceUrl: player.currentSrc?.() || loadSource?.src || '',
-        sourceKey: getSourceKey(),
       });
     });
 
