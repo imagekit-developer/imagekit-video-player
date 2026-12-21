@@ -114,7 +114,6 @@ private class AnalyticsTracker(options: AnalyticsTrackerOptions) : AnalyticsTrac
 
     // The open view's URL, from its load_start. Every row of the view carries it.
     private var viewSourceUrl: String? = null
-    private var viewSourceKey: String? = null
     private val playedTime = PlayedTimeCounter(ANALYTICS_MAX_TIMEUPDATE_GAP_MS)
     private var stopTicks: (() -> Unit)? = null
     private var lastReportMonotonic: Double
@@ -416,16 +415,12 @@ private class AnalyticsTracker(options: AnalyticsTrackerOptions) : AnalyticsTrac
                 capturePlayerUiContext()
                 val videoSourceUrl = sig.sourceUrl
                 val prevSourceUrl = viewSourceUrl
-                val sourceKey = sig.sourceKey?.takeIf { it.isNotEmpty() } ?: videoSourceUrl
-                val prevKey = viewSourceKey
-                val isVideoChange = sourceKey.isNotEmpty() && !prevKey.isNullOrEmpty() && sourceKey != prevKey
 
                 viewSourceUrl = videoSourceUrl
-                viewSourceKey = sourceKey
                 player.resetSourceState()
 
                 stateMachine.dispatch(
-                    AnalyticsSignal.LoadStart(videoSourceUrl, prevSourceUrl, isVideoChange),
+                    AnalyticsSignal.LoadStart(videoSourceUrl, prevSourceUrl),
                     ::captureContext,
                 )
                 // Reset only now: the old view's closing viewend above still reports its playing time.

@@ -27,8 +27,7 @@ sealed class AnalyticsSignal {
     object SessionInit : AnalyticsSignal()
     class SessionRotated(val previousSessionId: String, val videoSourceUrl: String?) : AnalyticsSignal()
     class PlayerReady(val playerStartupTimeMs: Double, val pageLoadTimeMs: Double?) : AnalyticsSignal()
-    class LoadStart(val videoSourceUrl: String, val previousVideoSourceUrl: String?, val isVideoChange: Boolean) :
-        AnalyticsSignal()
+    class LoadStart(val videoSourceUrl: String, val previousVideoSourceUrl: String?) : AnalyticsSignal()
     class Play(val catchUp: Boolean) : AnalyticsSignal()
     object Playing : AnalyticsSignal()
     object Pause : AnalyticsSignal()
@@ -215,7 +214,7 @@ class AnalyticsStateMachine(
                 // The first source takes the id `sessioninit` already carries.
                 val newPlaybackId = if (hasLoadedSource) ids.playbackId() else playbackId
                 hasLoadedSource = true
-                val isLinkedChange = signal.isVideoChange && !oldPlaybackId.isNullOrEmpty()
+                val isLinkedChange = !oldPlaybackId.isNullOrEmpty()
                 if (isLinkedChange) {
                     if (phase != PlaybackPhase.ERRORED) {
                         closeOpenRebuffer()

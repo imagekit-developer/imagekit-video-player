@@ -241,7 +241,7 @@ internal class PlayerSignals(
         endedReported = false
         errorReported = false
         seeking = false
-        emit(PlayerSignal.LoadStart(media.uri, media.mediaId.ifEmpty { null }))
+        emit(PlayerSignal.LoadStart(media.uri))
         reconcile()
     }
 

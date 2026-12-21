@@ -639,7 +639,7 @@ class FixtureRunnerTest {
     fun seeking() = runFile("seeking.json", 10)
 
     @Test
-    fun lifecycle() = runFile("lifecycle.json", 9)
+    fun lifecycle() = runFile("lifecycle.json", 11)
 
     @Test
     fun fixtureFilesAreAllRun() {

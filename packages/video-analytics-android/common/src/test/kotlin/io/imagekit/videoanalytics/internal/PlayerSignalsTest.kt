@@ -36,7 +36,7 @@ class PlayerSignalsTest {
     }
 
     private fun name(s: PlayerSignal): String = when (s) {
-        is PlayerSignal.LoadStart -> "load_start(${s.sourceUrl},${s.sourceKey})"
+        is PlayerSignal.LoadStart -> "load_start(${s.sourceUrl})"
         is PlayerSignal.Seeking -> "seeking(${s.fromTime})"
         is PlayerSignal.Error -> "error(${s.error.code})"
         is PlayerSignal.Play -> if (s.catchUp) "play(catch_up)" else "play"
@@ -58,7 +58,7 @@ class PlayerSignalsTest {
         assertEquals(emptyList<String>(), taken())
         bridge.media = MediaInfo(URL, "")
         bridge.events!!.onMediaItemTransition(bridge.media, TRANSITION_PLAYLIST_CHANGED)
-        assertEquals(listOf("load_start($URL,null)"), taken())
+        assertEquals(listOf("load_start($URL)"), taken())
         bridge.setState(state = STATE_BUFFERING)
         assertEquals(listOf("play"), taken())
         bridge.setState(state = STATE_READY)
@@ -70,7 +70,7 @@ class PlayerSignalsTest {
         bridge.media = MediaInfo(URL, "video-1")
         bridge.setState(playWhenReady = true, state = STATE_READY)
         signals.start()
-        assertEquals(listOf("load_start($URL,video-1)", "play(catch_up)", "playing"), taken())
+        assertEquals(listOf("load_start($URL)", "play(catch_up)", "playing"), taken())
     }
 
     @Test
@@ -78,7 +78,7 @@ class PlayerSignalsTest {
         bridge.media = MediaInfo(URL, "")
         bridge.setState(playWhenReady = true, state = STATE_BUFFERING)
         signals.start()
-        assertEquals(listOf("load_start($URL,null)", "play(catch_up)"), taken())
+        assertEquals(listOf("load_start($URL)", "play(catch_up)"), taken())
         bridge.setState(state = STATE_READY)
         assertEquals(listOf("playing"), taken())
     }
@@ -88,7 +88,7 @@ class PlayerSignalsTest {
         bridge.media = MediaInfo(URL, "")
         bridge.setState(playWhenReady = false, state = STATE_READY)
         signals.start()
-        assertEquals(listOf("load_start($URL,null)"), taken())
+        assertEquals(listOf("load_start($URL)"), taken())
         bridge.setState(playWhenReady = true)
         assertEquals(listOf("play", "playing"), taken())
     }
@@ -107,7 +107,7 @@ class PlayerSignalsTest {
         bridge.media = MediaInfo(URL, "")
         signals.start()
         bridge.setState(playWhenReady = true, state = STATE_BUFFERING)
-        assertEquals(listOf("load_start($URL,null)", "play"), taken())
+        assertEquals(listOf("load_start($URL)", "play"), taken())
         bridge.setState(state = STATE_READY)
         bridge.setState(state = STATE_BUFFERING)
         bridge.setState(state = STATE_READY)
@@ -174,7 +174,7 @@ class PlayerSignalsTest {
         bridge.media = MediaInfo("https://ik.imagekit.io/demo/b.mp4", "")
         bridge.events!!.onPositionDiscontinuity(DISCONTINUITY_REASON_AUTO_TRANSITION, 12000, 0, 1)
         bridge.events!!.onMediaItemTransition(bridge.media, TRANSITION_AUTO)
-        assertEquals(listOf("load_start(https://ik.imagekit.io/demo/b.mp4,null)", "play", "playing"), taken())
+        assertEquals(listOf("load_start(https://ik.imagekit.io/demo/b.mp4)", "play", "playing"), taken())
     }
 
     @Test
@@ -213,7 +213,7 @@ class PlayerSignalsTest {
         bridge.setState(state = STATE_IDLE)
         assertEquals(listOf("error(ERROR_CODE_IO_BAD_HTTP_STATUS)"), taken())
         bridge.setState(state = STATE_BUFFERING)
-        assertEquals(listOf("load_start($URL,null)", "play"), taken())
+        assertEquals(listOf("load_start($URL)", "play"), taken())
     }
 
     @Test

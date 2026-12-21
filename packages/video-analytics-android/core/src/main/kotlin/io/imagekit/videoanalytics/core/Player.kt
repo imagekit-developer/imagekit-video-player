@@ -10,10 +10,10 @@ sealed class PlayerSignal {
     object PlayerReady : PlayerSignal()
 
     /**
-     * `sourceUrl` is the URL being played, reported on every row. `sourceKey` identifies the source
-     * the app asked for; a new view is a video change when it differs. Defaults to `sourceUrl`.
+     * `sourceUrl` is the URL being played, reported on every row. Every LoadStart opens a new view
+     * and ends the open one as a video change, even when the URL is the same.
      */
-    data class LoadStart(val sourceUrl: String, val sourceKey: String? = null) : PlayerSignal()
+    data class LoadStart(val sourceUrl: String) : PlayerSignal()
     /**
      * `catchUp`: the player was already playing when the binding attached, so the play request was
      * missed and video startup is not measured.
