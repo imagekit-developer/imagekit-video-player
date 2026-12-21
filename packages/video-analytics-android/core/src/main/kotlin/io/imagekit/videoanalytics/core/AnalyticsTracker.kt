@@ -437,7 +437,7 @@ private class AnalyticsTracker(options: AnalyticsTrackerOptions) : AnalyticsTrac
 
             is PlayerSignal.Play -> {
                 checkSessionRotation()
-                stateMachine.dispatch(AnalyticsSignal.Play, ::captureContext)
+                stateMachine.dispatch(AnalyticsSignal.Play(sig.catchUp), ::captureContext)
             }
 
             is PlayerSignal.Playing -> {

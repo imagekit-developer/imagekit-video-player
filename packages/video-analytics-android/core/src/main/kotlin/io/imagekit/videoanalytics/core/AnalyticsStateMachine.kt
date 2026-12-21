@@ -29,7 +29,7 @@ sealed class AnalyticsSignal {
     class PlayerReady(val playerStartupTimeMs: Double, val pageLoadTimeMs: Double?) : AnalyticsSignal()
     class LoadStart(val videoSourceUrl: String, val previousVideoSourceUrl: String?, val isVideoChange: Boolean) :
         AnalyticsSignal()
-    object Play : AnalyticsSignal()
+    class Play(val catchUp: Boolean) : AnalyticsSignal()
     object Playing : AnalyticsSignal()
     object Pause : AnalyticsSignal()
     class Timeupdate(val playbackTimeMs: Double, val playingTimeMs: Double, val playedDeltaMs: Double, val bitrate: Double?) :
@@ -100,7 +100,8 @@ class AnalyticsStateMachine(
     private var seekStartMonotonic = 0.0
     private var phaseBeforeSeek: PlaybackPhase? = null
 
-    // Video startup is measured from the view's last `play`, or from its `load_start` if it has none.
+    // Video startup is measured from the view's last `play`, or from its `load_start` if it has none;
+    // null after a catch-up `play` (unmeasured).
     private var playStartMonotonic: Double? = null
     private var lastEventMonotonic = 0.0
     private var lastEventName: IKAnalyticsEventName? = null
@@ -249,7 +250,7 @@ class AnalyticsStateMachine(
                 if (phase == PlaybackPhase.DISPOSED || phase == PlaybackPhase.ERRORED) return
                 if (phase == PlaybackPhase.IDLE) return // must have viewopen first
                 // Replay/loop after 'ended'; same view, no duplicate viewstarted.
-                playStartMonotonic = now
+                playStartMonotonic = if (signal.catchUp) null else now
                 emit(IKAnalyticsEventName.PLAY)
                 phase = PlaybackPhase.PLAY_REQUESTED
             }
@@ -260,7 +261,7 @@ class AnalyticsStateMachine(
                     hasEmittedViewStarted = true
                     val startedAt = playStartMonotonic
                     if (!previousSessionId.isNullOrEmpty() || startedAt == null) {
-                        // Warm resume: not a startup. The server ignores it (previous_session_id is set).
+                        // Not measured: a warm resume (excluded by previous_session_id) or a late attach.
                         emit(IKAnalyticsEventName.VIEWSTARTED, AnalyticsEventFields(VIDEO_STARTUP_TIME_MS to 0.0))
                     } else {
                         emit(IKAnalyticsEventName.VIEWSTARTED, AnalyticsEventFields(VIDEO_STARTUP_TIME_MS to jsRound(now - startedAt)))

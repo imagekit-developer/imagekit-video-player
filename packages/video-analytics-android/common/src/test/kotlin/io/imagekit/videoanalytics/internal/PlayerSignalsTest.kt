@@ -39,6 +39,7 @@ class PlayerSignalsTest {
         is PlayerSignal.LoadStart -> "load_start(${s.sourceUrl},${s.sourceKey})"
         is PlayerSignal.Seeking -> "seeking(${s.fromTime})"
         is PlayerSignal.Error -> "error(${s.error.code})"
+        is PlayerSignal.Play -> if (s.catchUp) "play(catch_up)" else "play"
         else -> s::class.java.simpleName.replace(Regex("([a-z])([A-Z])"), "$1_$2").lowercase()
     }
 
@@ -69,7 +70,27 @@ class PlayerSignalsTest {
         bridge.media = MediaInfo(URL, "video-1")
         bridge.setState(playWhenReady = true, state = STATE_READY)
         signals.start()
-        assertEquals(listOf("load_start($URL,video-1)", "play", "playing"), taken())
+        assertEquals(listOf("load_start($URL,video-1)", "play(catch_up)", "playing"), taken())
+    }
+
+    @Test
+    fun lateAttachDuringStartup() {
+        bridge.media = MediaInfo(URL, "")
+        bridge.setState(playWhenReady = true, state = STATE_BUFFERING)
+        signals.start()
+        assertEquals(listOf("load_start($URL,null)", "play(catch_up)"), taken())
+        bridge.setState(state = STATE_READY)
+        assertEquals(listOf("playing"), taken())
+    }
+
+    @Test
+    fun attachedWhilePausedThenPlayIsMeasured() {
+        bridge.media = MediaInfo(URL, "")
+        bridge.setState(playWhenReady = false, state = STATE_READY)
+        signals.start()
+        assertEquals(listOf("load_start($URL,null)"), taken())
+        bridge.setState(playWhenReady = true)
+        assertEquals(listOf("play", "playing"), taken())
     }
 
     @Test

@@ -65,6 +65,9 @@ internal class PlayerSignals(
     private var hasPlayedItem = false
     private var endedReported = false
     private var errorReported = false
+
+    /** True while `start()` opens the current item's view: a player already playing then is a catch-up `play`. */
+    private var attaching = false
     private var seeking = false
 
     // By media item index: renderers read the next item's formats before the transition.
@@ -86,7 +89,9 @@ internal class PlayerSignals(
         if (listener == null) return
         bridge.surfaceSizePx()?.let { onSurfaceSizeChanged(it[0], it[1]) }
         bridge.addListener(this)
+        attaching = true
         bridge.currentMedia()?.let(::openView)
+        attaching = false
     }
 
     private fun stop() {
@@ -243,7 +248,7 @@ internal class PlayerSignals(
     private fun reportPlay() {
         reportedStopped = false
         playingPending = true
-        emit(PlayerSignal.Play)
+        emit(PlayerSignal.Play(catchUp = attaching))
     }
 
     private fun reportStopped(signal: PlayerSignal) {

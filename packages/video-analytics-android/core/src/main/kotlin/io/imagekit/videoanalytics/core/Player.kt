@@ -14,7 +14,11 @@ sealed class PlayerSignal {
      * the app asked for; a new view is a video change when it differs. Defaults to `sourceUrl`.
      */
     data class LoadStart(val sourceUrl: String, val sourceKey: String? = null) : PlayerSignal()
-    object Play : PlayerSignal()
+    /**
+     * `catchUp`: the player was already playing when the binding attached, so the play request was
+     * missed and video startup is not measured.
+     */
+    data class Play(val catchUp: Boolean = false) : PlayerSignal()
     object Playing : PlayerSignal()
     object Pause : PlayerSignal()
     object Timeupdate : PlayerSignal()

@@ -33,6 +33,7 @@ private class FixtureSignal(json: Json) {
     val code = json["code"] as String?
     val bitrate = json["bitrate"] as Double?
     val rate = json["rate"] as Double?
+    val catchUp = json["catchUp"] as Boolean?
 }
 
 private class FixturePlayerOptions(json: Json?) {
@@ -331,7 +332,7 @@ private fun applySignal(s: FixtureSignal, player: FakePlayer, tracker: Analytics
             player.load(s.src ?: player.sourceUrl)
             player.emit(PlayerSignal.LoadStart(player.sourceUrl))
         }
-        "play" -> player.emit(PlayerSignal.Play)
+        "play" -> player.emit(PlayerSignal.Play(s.catchUp ?: false))
         "playing" -> {
             player.start()
             player.emit(PlayerSignal.Playing)
@@ -626,7 +627,7 @@ class FixtureRunnerTest {
     }
 
     @Test
-    fun views() = runFile("views.json", 9)
+    fun views() = runFile("views.json", 11)
 
     @Test
     fun playingTime() = runFile("playing-time.json", 8)
@@ -644,7 +645,7 @@ class FixtureRunnerTest {
     fun fixtureFilesAreAllRun() {
         val onDisk = fixturesDirectory.list()!!.filter { it.endsWith(".json") }.toSet()
         assertEquals(fixtureFiles.toSet(), onDisk)
-        assertEquals(44, fixtureFiles.sumOf { loadFixtures(it).size })
+        assertEquals(46, fixtureFiles.sumOf { loadFixtures(it).size })
     }
 
     /** The TS runner replaces the global timers; here the sources are checked for any timer that bypasses `clock.schedule`. */
