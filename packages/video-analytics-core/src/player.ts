@@ -7,10 +7,10 @@ export interface AnalyticsErrorInfo {
 export type PlayerSignal =
   | { type: 'player_ready' }
   /**
-   * `sourceUrl` is the URL being played, reported on every row. `sourceKey` identifies the source
-   * the app asked for; a new view is a video change when it differs. Defaults to `sourceUrl`.
+   * `sourceUrl` is the URL being played, reported on every row. Every load_start opens a new view
+   * and ends the open one as a video change, even when the URL is the same.
    */
-  | { type: 'load_start'; sourceUrl: string; sourceKey?: string }
+  | { type: 'load_start'; sourceUrl: string }
   /**
    * `catchUp`: the player was already playing when the binding attached, so the play request was
    * missed and video startup is not measured.

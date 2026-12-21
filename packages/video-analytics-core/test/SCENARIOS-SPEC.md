@@ -97,6 +97,8 @@ Review each row's **Expected** column. That is the contract. Each row has a scen
 | L7 | pg 0, the app calls `tracker.dispose()` at 5,000 (no player signal), then pa | One `viewend(dispose)`; nothing after it; playing 5,000 |
 | L8 | hidden 0 (before ls), ls + pl + pg 1,000, pa 4,300, hidden 6,000 (paused), pl + pg 9,000, leave 12,000 | Playing 6,300; no row at either hidden |
 | L9 | pg 0, tab hidden 5,300, leave 12,700 while still hidden, then hidden (browsers fire it after `pagehide`) | Playing 12,700; a `timeupdate` at 5,300; nothing after `viewend` |
+| L10 | 3 s video: pg 0, ended 3,000; the app loads the same URL again 3,000 (a replay that sets the source again), pl + pg 3,000, ended 6,000, leave 7,000 | 2 views; the first ends `videochange`, playing 3,000; the second playing 3,000 |
+| L11 | pg 0; the same URL loads again 5,000, pl 5,002, pg 5,500, leave 8,000 | 2 views; the first ends `videochange`, playing 5,000; the second startup 498 |
 
 ## Checked on every fixture
 
