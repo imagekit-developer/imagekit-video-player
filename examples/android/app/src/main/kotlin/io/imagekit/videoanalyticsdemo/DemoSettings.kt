@@ -9,7 +9,6 @@ import io.imagekit.videoanalytics.AnalyticsConfig
 import io.imagekit.videoanalytics.InternalImageKitApi
 
 enum class IngestEnvironment(val key: String, val label: String) {
-    STAGE("stage", "Stage"),
     PRODUCTION("production", "Production"),
     CUSTOM("custom", "Custom"),
 }
@@ -21,16 +20,15 @@ enum class Integration(val key: String, val label: String, val detail: String) {
     SURFACE_VIEW("surfaceView", "SurfaceView", "Custom surface, size from the player"),
 }
 
-const val STAGE_INGEST_URL = "https://stage-ikedge.imagekit.io/b"
 private const val SLOTS = 10
 
 /** Saved settings; launch extras override them for one run without saving. Changes apply to the next video. */
 class DemoSettings(context: Context) {
     private val prefs = context.getSharedPreferences("demo", Context.MODE_PRIVATE)
 
-    var imagekitId by mutableStateOf(prefs.getString("imagekitId", null) ?: "nnstage")
+    var imagekitId by mutableStateOf(prefs.getString("imagekitId", null) ?: "your_imagekit_id")
     var ingestEnvironment by mutableStateOf(
-        IngestEnvironment.entries.firstOrNull { it.key == prefs.getString("ingestEnvironment", null) } ?: IngestEnvironment.STAGE,
+        IngestEnvironment.entries.firstOrNull { it.key == prefs.getString("ingestEnvironment", null) } ?: IngestEnvironment.PRODUCTION,
     )
     var customIngestUrl by mutableStateOf(prefs.getString("customIngestUrl", null) ?: "http://10.0.2.2:8787/b")
     var userId by mutableStateOf(prefs.getString("userId", null) ?: "")
@@ -69,7 +67,6 @@ class DemoSettings(context: Context) {
     /** `null` sends to production, the SDK's default. */
     val ingestUrl: String?
         get() = when (ingestEnvironment) {
-            IngestEnvironment.STAGE -> STAGE_INGEST_URL
             IngestEnvironment.PRODUCTION -> null
             IngestEnvironment.CUSTOM -> customIngestUrl.trim().ifEmpty { null }
         }

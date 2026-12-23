@@ -10,8 +10,8 @@ A Compose app (Android 7.0+, API 24) that plays videos with ExoPlayer and tracks
   URL field.
 - **Integration:** `StyledPlayerView` passed to `monitor()`, or a bare `TextureView` / `SurfaceView` (no view
   passed; the size comes from the surface) with its own play/pause and ±10 s buttons.
-- **Settings:** ImageKit id (default `nnstage`), ingest environment (Stage by default, Production, or a custom
-  URL), user id, custom dimensions `cd_1`–`cd_10`, debug logging. Changes apply to the next video opened. A
+- **Settings:** ImageKit id (set yours; the placeholder is `your_imagekit_id`), ingest environment (Production
+  by default, or a custom URL), user id, custom dimensions `cd_1`–`cd_10`, debug logging. Changes apply to the next video opened. A
   custom dimension is kept only if its slot is registered in the dashboard.
 - **Event log:** under the player and on its own screen. It shows the SDK's own log (every event and beacon
   when debug logging is on, warnings always), taken from the SDK through an internal log listener. Tap an
@@ -26,11 +26,10 @@ A Compose app (Android 7.0+, API 24) that plays videos with ExoPlayer and tracks
 
 | Environment | Endpoint |
 | --- | --- |
-| Stage (default) | `https://stage-ikedge.imagekit.io/b` |
-| Production | `https://edge.vexio.io/b` (the SDK's default) |
+| Production (default) | `https://edge.vexio.io/b` (the SDK's default) |
 | Custom | the URL you enter, e.g. a local ingest server at `http://10.0.2.2:8787/b` (the host from the emulator) |
 
-Stage and Custom set `AnalyticsConfig.ingestUrl`, which needs `@OptIn(InternalImageKitApi::class)`: apps
+Custom sets `AnalyticsConfig.ingestUrl`, which needs `@OptIn(InternalImageKitApi::class)`: apps
 normally don't touch it and always send to production. The endpoint in use is shown under the player.
 Cleartext HTTP is allowed so a local ingest server works.
 
