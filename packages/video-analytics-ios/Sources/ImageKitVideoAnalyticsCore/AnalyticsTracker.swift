@@ -161,6 +161,10 @@ private final class AnalyticsTracker: AnalyticsTrackerHandle {
     // emitted the OLD view's closing viewend (via the onSessionInit callback), so that viewend
     // keeps the old session_id.
     private var pendingRotation: PendingRotation?
+
+    // Set while a page-hide, hidden or dispose step queues its closing rows: a flush made before the
+    // step's own must also outlive the page.
+    private var closingFlushReason: FlushReason?
     // The open view's URL, from its load_start. Every row of the view carries it.
     private var viewSourceUrl: String?
     private var playedTime = PlayedTimeCounter(maxEstimateMs: analyticsMaxTimeupdateGapMs)
@@ -279,16 +283,26 @@ private final class AnalyticsTracker: AnalyticsTrackerHandle {
 
     private func capturePlayerUiContext() {
         let ui = player.getUiContext()
-        let w = ui.width ?? 0
-        let h = ui.height ?? 0
-        if w > 0 { context.playerWidthPixels = jsRound(w) }
-        if h > 0 { context.playerHeightPixels = jsRound(h) }
+        let w = jsRound(ui.width ?? 0)
+        let h = jsRound(ui.height ?? 0)
+        let width = w > 0 ? w : context.playerWidthPixels
+        let height = h > 0 ? h : context.playerHeightPixels
+        if width != context.playerWidthPixels || height != context.playerHeightPixels {
+            // Context travels per batch: rows queued under the old size ship with it; rows queued before
+            // any size was known take the first one.
+            if context.playerWidthPixels != nil || context.playerHeightPixels != nil {
+                batchQueue.flush(closingFlushReason ?? .manual)
+            }
+            context.playerWidthPixels = width
+            context.playerHeightPixels = height
+        }
         if let autoplay = ui.autoplay { context.playerAutoplay = autoplay }
         if let preload = ui.preload { context.playerPreload = preload }
     }
 
     private func pushEvent(_ event: AnalyticsEvent) throws {
         debug("event \(event.event.rawValue)", event)
+        capturePlayerUiContext()
         try batchQueue.push(encodeEventRowV1(event, clock.now()), context)
     }
 
@@ -451,7 +465,6 @@ private final class AnalyticsTracker: AnalyticsTrackerHandle {
     private func onSignal(_ sig: PlayerSignal) throws {
         switch sig {
         case .playerReady:
-            capturePlayerUiContext()
             let playerReadyMonotonic = clock.monotonicNow()
             let playerStartupMs = jsRound(playerReadyMonotonic - initMonotonicMs)
             let pageLoadMs = platform.getPageLoadTimeMs(initMonotonicMs)
@@ -460,7 +473,6 @@ private final class AnalyticsTracker: AnalyticsTrackerHandle {
         case .loadStart(let sourceUrl):
             _ = try stopCountingAtJump()
             try checkSessionRotation()
-            capturePlayerUiContext()
             let videoSourceUrl = sourceUrl
             let prevSourceUrl = viewSourceUrl
 
@@ -485,7 +497,6 @@ private final class AnalyticsTracker: AnalyticsTrackerHandle {
             try stateMachine.dispatch(.play(catchUp: catchUp), captureContext)
 
         case .playing:
-            capturePlayerUiContext()
             try stateMachine.dispatch(.playing, captureContext)
             startCounting()
             _ = readBitrate()
@@ -538,6 +549,8 @@ private final class AnalyticsTracker: AnalyticsTrackerHandle {
             try dispatchError(error, .native)
 
         case .dispose:
+            closingFlushReason = .dispose
+            defer { closingFlushReason = nil }
             try stopCounting()
             try stateMachine.dispatch(.dispose, captureContext)
             batchQueue.dispose()
@@ -552,11 +565,13 @@ private final class AnalyticsTracker: AnalyticsTrackerHandle {
         _ reason: FlushReason
     ) -> @MainActor () -> Void {
         { [self] in
+            closingFlushReason = reason
             do {
                 try beforeFlush()
             } catch {
                 internalError(error)
             }
+            closingFlushReason = nil
             batchQueue.flush(reason)
         }
     }

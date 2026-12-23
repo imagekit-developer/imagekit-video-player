@@ -32,6 +32,8 @@ private struct FixtureSignal {
     var bitrate: Double?
     var rate: Double?
     var catchUp: Bool?
+    var width: Double?
+    var height: Double?
 
     init(_ json: [String: Any]) {
         t = (json["t"] as! NSNumber).doubleValue
@@ -43,6 +45,8 @@ private struct FixtureSignal {
         code = json["code"] as? String
         bitrate = (json["bitrate"] as? NSNumber)?.doubleValue
         rate = (json["rate"] as? NSNumber)?.doubleValue
+        width = (json["width"] as? NSNumber)?.doubleValue
+        height = (json["height"] as? NSNumber)?.doubleValue
     }
 }
 
@@ -260,8 +264,11 @@ private final class FakePlayer: AnalyticsPlayer {
         if wasAdvancing { start() }
     }
 
+    var width: Double = 960
+    var height: Double = 540
+
     func getUiContext() -> PlayerUiContext {
-        PlayerUiContext(width: 960, height: 540, autoplay: false, preload: "metadata")
+        PlayerUiContext(width: width, height: height, autoplay: false, preload: "metadata")
     }
 
     func getSnapshot() -> PlaybackSnapshot {
@@ -322,6 +329,10 @@ private final class RecordingTransport: AnalyticsTransport {
     let supportsCompression = true
     var events: [Ev] = []
     var decodeFailures: [String] = []
+    /// The closing step being applied (`unload at 3500`), during which every batch must be kept alive.
+    var closingStep: String?
+    /// Batches a closing step sent without a reason the web transport keeps alive.
+    var flushProblems: [String] = []
 
     /// Beacons are compared as decoded JSON: the request goes through `JSONSerialization` both ways.
     func send(
@@ -329,6 +340,9 @@ private final class RecordingTransport: AnalyticsTransport {
         options: AnalyticsSendOptions,
         completion: @escaping @MainActor (Result<SentBeacon, any Error>) -> Void
     ) {
+        if let closingStep, !keepaliveReasons.contains(request.r) {
+            flushProblems.append("\(closingStep): a batch went out as \"\(request.r)\", not kept alive")
+        }
         do {
             let json = try jsonStringify(request.jsonObject)
             let decoded = try JSONSerialization.jsonObject(with: Data(json.utf8)) as! [String: Any]
@@ -342,7 +356,11 @@ private final class RecordingTransport: AnalyticsTransport {
     private func decodeRows(_ request: [String: Any]) -> [Ev] {
         let context = request["c"] as! [String: Any]
         return (request["e"] as! [[Any]]).map { row in
-            var ev: Ev = ["session_id": context["s"] ?? NSNull()]
+            var ev: Ev = [
+                "session_id": context["s"] ?? NSNull(),
+                "player_width_pixels": context["pw"] ?? NSNull(),
+                "player_height_pixels": context["ph"] ?? NSNull(),
+            ]
             for (i, field) in eventFieldsV1.enumerated() where i < row.count && !(row[i] is NSNull) {
                 ev[field] = row[i]
             }
@@ -390,7 +408,11 @@ private final class FixturePlatform: AnalyticsPlatform {
 private struct RunOutput {
     var events: [Ev]
     var warnings: [String]
+    var flushProblems: [String]
 }
+
+private let closingSteps: Set<String> = ["unload", "suspend", "hidden", "dispose", "tracker_dispose"]
+private let keepaliveReasons: Set<String> = ["pagehide", "visibility_hidden", "dispose"]
 
 @MainActor
 private func runFixture(_ fx: Fixture) throws -> RunOutput {
@@ -408,12 +430,19 @@ private func runFixture(_ fx: Fixture) throws -> RunOutput {
 
     for s in fx.signals {
         vt.runUntil(s.t)
+        let transport = platform.recordingTransport
+        transport.closingStep = closingSteps.contains(s.type) ? "\(s.type) at \(Int(s.t))" : nil
         try applySignal(s, player, tracker, platform.fixtureLifecycle)
+        transport.closingStep = nil
     }
     player.stop()
     vt.runUntil(vt.now + drainMs)
     let decodeWarnings = platform.recordingTransport.decodeFailures.map { "beacon not JSON: \($0)" }
-    return RunOutput(events: platform.recordingTransport.events, warnings: platform.warnings + decodeWarnings)
+    return RunOutput(
+        events: platform.recordingTransport.events,
+        warnings: platform.warnings + decodeWarnings,
+        flushProblems: platform.recordingTransport.flushProblems
+    )
 }
 
 private struct UnknownSignal: Error, CustomStringConvertible {
@@ -464,6 +493,9 @@ private func applySignal(
         player.emit(.renditionChange)
     case "rate":
         player.setRate(s.rate ?? 1)
+    case "resize":
+        player.width = s.width ?? player.width
+        player.height = s.height ?? player.height
     case "report_error":
         tracker.reportError(AnalyticsErrorInfo(code: s.code ?? "fixture_reported"))
     case "unload":
@@ -605,6 +637,9 @@ private let rowIdFields: [String: String] = [
     "previous_session_id": "s",
 ]
 private let rowOmitted: Set<String> = ["event_time", "event_order", "event_id", "event", "playback_id"]
+// Sent once per batch; kept only when they change from the previous row, starting from the player's 960 × 540.
+private let rowPlayerFields = ["player_width_pixels", "player_height_pixels"]
+private let rowPlayerStart: [String: Double] = ["player_width_pixels": 960, "player_height_pixels": 540]
 // Constant within a view, so kept only when they change, to keep the rows short.
 private let rowMediaFields: Set<String> = [
     "video_source_url",
@@ -631,6 +666,7 @@ private func fixtureRows(_ events: [Ev]) throws -> [[String: Any]] {
         return aliases[key]!
     }
     var lastMedia: [String: [String: String]] = [:]
+    var lastPlayer: [String: Any] = rowPlayerStart
 
     return try events.map { e in
         let view = alias("v", e["playback_id"])
@@ -653,6 +689,10 @@ private func fixtureRows(_ events: [Ev]) throws -> [[String: Any]] {
             row[field] = shown
         }
         lastMedia[view] = media
+        for field in rowPlayerFields where !jsonEqual(e[field], lastPlayer[field]) {
+            lastPlayer[field] = e[field] ?? NSNull()
+            row[field] = e[field] ?? NSNull()
+        }
         return row
     }
 }
@@ -738,6 +778,7 @@ final class FixtureRunnerTests: XCTestCase {
             let problems = diffViews(fx.expected, actual)
                 + invariantViolations(views)
                 + output.warnings.map { "warning: \($0)" }
+                + output.flushProblems
                 + rowProblems
             if let knownBug = fx.knownBug {
                 if problems.isEmpty {
@@ -773,7 +814,7 @@ final class FixtureRunnerTests: XCTestCase {
 
     @MainActor
     func testLifecycle() throws {
-        try runFile("lifecycle.json", expectedCount: 11)
+        try runFile("lifecycle.json", expectedCount: 14)
     }
 
     func testFixtureFilesAreAllRun() throws {
@@ -781,7 +822,7 @@ final class FixtureRunnerTests: XCTestCase {
             .filter { $0.hasSuffix(".json") }
         XCTAssertEqual(Set(onDisk), Set(fixtureFiles))
         let total = try fixtureFiles.reduce(0) { $0 + (try loadFixtures($1)).count }
-        XCTAssertEqual(total, 48)
+        XCTAssertEqual(total, 51)
     }
 
     /// The TS runner replaces the global timers; here the sources are checked for any timer that
