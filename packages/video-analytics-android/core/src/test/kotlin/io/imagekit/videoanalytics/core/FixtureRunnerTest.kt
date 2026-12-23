@@ -34,6 +34,8 @@ private class FixtureSignal(json: Json) {
     val bitrate = json["bitrate"] as Double?
     val rate = json["rate"] as Double?
     val catchUp = json["catchUp"] as Boolean?
+    val width = json["width"] as Double?
+    val height = json["height"] as Double?
 }
 
 private class FixturePlayerOptions(json: Json?) {
@@ -200,7 +202,10 @@ private class FakePlayer(private val vt: VirtualTime, opts: FixturePlayerOptions
         if (wasAdvancing) start()
     }
 
-    override fun getUiContext() = PlayerUiContext(width = 960.0, height = 540.0, autoplay = false, preload = "metadata")
+    var width = 960.0
+    var height = 540.0
+
+    override fun getUiContext() = PlayerUiContext(width = width, height = height, autoplay = false, preload = "metadata")
     override fun getSnapshot() = PlaybackSnapshot(duration = durationMs / 1000)
     override fun getCurrentTime(): Double = reportedPlayheadMs() / 1000
     override fun getPlaybackRate(): Double = rate
@@ -247,12 +252,21 @@ private class RecordingTransport : AnalyticsTransport {
     val events = ArrayList<Ev>()
     val decodeFailures = ArrayList<String>()
 
+    /** The closing step being applied (`unload at 3500`), during which every batch must be kept alive. */
+    var closingStep: String? = null
+
+    /** Batches a closing step sent without a reason the web transport keeps alive. */
+    val flushProblems = ArrayList<String>()
+
     /** Beacons are compared as decoded JSON: the request is serialized and read back. */
     override fun send(
         request: IKAnalyticsIngestRequestV1,
         options: AnalyticsSendOptions,
         completion: (Result<SentBeacon>) -> Unit,
     ) {
+        closingStep?.let { step ->
+            if (request.r !in keepaliveReasons) flushProblems.add("$step: a batch went out as \"${request.r}\", not kept alive")
+        }
         try {
             @Suppress("UNCHECKED_CAST")
             events.addAll(decodeRows(parseJson(jsonStringify(request.jsonObject)) as Json))
@@ -266,7 +280,11 @@ private class RecordingTransport : AnalyticsTransport {
     private fun decodeRows(request: Json): List<Ev> {
         val context = request["c"] as Json
         return (request["e"] as List<List<Any?>>).map { row ->
-            val ev = linkedMapOf<String, Any?>("session_id" to context["s"])
+            val ev = linkedMapOf<String, Any?>(
+                "session_id" to context["s"],
+                "player_width_pixels" to context["pw"],
+                "player_height_pixels" to context["ph"],
+            )
             EVENT_FIELDS_V1.forEachIndexed { i, field -> if (i < row.size && row[i] != null) ev[field] = row[i] }
             ev
         }
@@ -299,7 +317,10 @@ private class FixturePlatform(vt: VirtualTime) : AnalyticsPlatform {
 
 // One fixture run
 
-private class RunOutput(val events: List<Ev>, val warnings: List<String>)
+private class RunOutput(val events: List<Ev>, val warnings: List<String>, val flushProblems: List<String>)
+
+private val closingSteps = setOf("unload", "suspend", "hidden", "dispose", "tracker_dispose")
+private val keepaliveReasons = setOf("pagehide", "visibility_hidden", "dispose")
 
 private fun runFixture(fx: Fixture): RunOutput {
     val vt = VirtualTime()
@@ -318,12 +339,19 @@ private fun runFixture(fx: Fixture): RunOutput {
 
     for (s in fx.signals) {
         vt.runUntil(s.t)
+        val transport = platform.recordingTransport
+        transport.closingStep = if (s.type in closingSteps) "${s.type} at ${s.t.toLong()}" else null
         applySignal(s, player, tracker, platform.fixtureLifecycle)
+        transport.closingStep = null
     }
     player.stop()
     vt.runUntil(vt.now + DRAIN_MS)
     val decodeWarnings = platform.recordingTransport.decodeFailures.map { "beacon not JSON: $it" }
-    return RunOutput(platform.recordingTransport.events, platform.warnings + decodeWarnings)
+    return RunOutput(
+        platform.recordingTransport.events,
+        platform.warnings + decodeWarnings,
+        platform.recordingTransport.flushProblems,
+    )
 }
 
 private fun applySignal(s: FixtureSignal, player: FakePlayer, tracker: AnalyticsTrackerHandle, lifecycle: FixtureLifecycle) {
@@ -368,6 +396,10 @@ private fun applySignal(s: FixtureSignal, player: FakePlayer, tracker: Analytics
             player.emit(PlayerSignal.RenditionChange)
         }
         "rate" -> player.setRate(s.rate ?: 1.0)
+        "resize" -> {
+            player.width = s.width ?: player.width
+            player.height = s.height ?: player.height
+        }
         "report_error" -> tracker.reportError(AnalyticsErrorInfo(code = s.code ?: "fixture_reported"))
         "unload" -> lifecycle.handlers?.onUnload?.invoke()
         "suspend" -> lifecycle.handlers?.onSuspend?.invoke()
@@ -498,6 +530,9 @@ private val rowIdFields = mapOf(
 )
 private val rowOmitted = setOf("event_time", "event_order", "event_id", "event", "playback_id")
 
+// Sent once per batch; kept only when they change from the previous row, starting from the player's 960 × 540.
+private val rowPlayerStart = mapOf("player_width_pixels" to 960.0, "player_height_pixels" to 540.0)
+
 // Constant within a view, so kept only when they change, to keep the rows short.
 private val rowMediaFields = setOf(
     "video_source_url",
@@ -522,6 +557,7 @@ private fun fixtureRows(events: List<Ev>): List<Json> {
         }
     }
     val lastMedia = HashMap<String, MutableMap<String, String>>()
+    val lastPlayer = HashMap<String, Any?>(rowPlayerStart)
 
     return events.map { e ->
         val view = alias("v", e["playback_id"])
@@ -543,6 +579,11 @@ private fun fixtureRows(events: List<Ev>): List<Json> {
                 media[field] = key
             }
             row[field] = shown
+        }
+        for (field in rowPlayerStart.keys) {
+            if (jsonEqual(e[field], lastPlayer[field])) continue
+            lastPlayer[field] = e[field]
+            row[field] = e[field]
         }
         row
     }
@@ -614,6 +655,7 @@ class FixtureRunnerTest {
             val problems = diffViews(fx.expected, actual) +
                 invariantViolations(views) +
                 output.warnings.map { "warning: $it" } +
+                output.flushProblems +
                 rowProblems
             if (fx.knownBug != null) {
                 if (problems.isEmpty()) {
@@ -639,13 +681,13 @@ class FixtureRunnerTest {
     fun seeking() = runFile("seeking.json", 10)
 
     @Test
-    fun lifecycle() = runFile("lifecycle.json", 11)
+    fun lifecycle() = runFile("lifecycle.json", 14)
 
     @Test
     fun fixtureFilesAreAllRun() {
         val onDisk = fixturesDirectory.list()!!.filter { it.endsWith(".json") }.toSet()
         assertEquals(fixtureFiles.toSet(), onDisk)
-        assertEquals(48, fixtureFiles.sumOf { loadFixtures(it).size })
+        assertEquals(51, fixtureFiles.sumOf { loadFixtures(it).size })
     }
 
     /** The TS runner replaces the global timers; here the sources are checked for any timer that bypasses `clock.schedule`. */

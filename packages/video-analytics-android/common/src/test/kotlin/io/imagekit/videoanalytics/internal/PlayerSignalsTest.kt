@@ -44,7 +44,7 @@ class PlayerSignalsTest {
     }
 
     private fun startPlaying() {
-        bridge.media = MediaInfo(URL, "")
+        bridge.media = MediaInfo(URL)
         signals.start()
         bridge.setState(playWhenReady = true, state = STATE_BUFFERING)
         bridge.setState(state = STATE_READY)
@@ -56,7 +56,7 @@ class PlayerSignalsTest {
         bridge.playWhenReady = true
         signals.start()
         assertEquals(emptyList<String>(), taken())
-        bridge.media = MediaInfo(URL, "")
+        bridge.media = MediaInfo(URL)
         bridge.events!!.onMediaItemTransition(bridge.media, TRANSITION_PLAYLIST_CHANGED)
         assertEquals(listOf("load_start($URL)"), taken())
         bridge.setState(state = STATE_BUFFERING)
@@ -67,7 +67,7 @@ class PlayerSignalsTest {
 
     @Test
     fun lateAttachWhilePlaying() {
-        bridge.media = MediaInfo(URL, "video-1")
+        bridge.media = MediaInfo(URL)
         bridge.setState(playWhenReady = true, state = STATE_READY)
         signals.start()
         assertEquals(listOf("load_start($URL)", "play(catch_up)", "playing"), taken())
@@ -75,7 +75,7 @@ class PlayerSignalsTest {
 
     @Test
     fun lateAttachDuringStartup() {
-        bridge.media = MediaInfo(URL, "")
+        bridge.media = MediaInfo(URL)
         bridge.setState(playWhenReady = true, state = STATE_BUFFERING)
         signals.start()
         assertEquals(listOf("load_start($URL)", "play(catch_up)"), taken())
@@ -85,7 +85,7 @@ class PlayerSignalsTest {
 
     @Test
     fun attachedWhilePausedThenPlayIsMeasured() {
-        bridge.media = MediaInfo(URL, "")
+        bridge.media = MediaInfo(URL)
         bridge.setState(playWhenReady = false, state = STATE_READY)
         signals.start()
         assertEquals(listOf("load_start($URL)"), taken())
@@ -104,7 +104,7 @@ class PlayerSignalsTest {
 
     @Test
     fun stallIsWaitingButStartupBufferingIsNot() {
-        bridge.media = MediaInfo(URL, "")
+        bridge.media = MediaInfo(URL)
         signals.start()
         bridge.setState(playWhenReady = true, state = STATE_BUFFERING)
         assertEquals(listOf("load_start($URL)", "play"), taken())
@@ -135,8 +135,35 @@ class PlayerSignalsTest {
     }
 
     @Test
+    fun stopDuringASeekEndsItAndPauses() {
+        startPlaying()
+        bridge.events!!.onPositionDiscontinuity(DISCONTINUITY_REASON_SEEK, 5000, 0, 0)
+        bridge.setState(state = STATE_BUFFERING)
+        assertEquals(listOf("seeking(5.0)"), taken())
+        bridge.setState(state = STATE_IDLE)
+        assertEquals(listOf("seeked", "pause"), taken())
+        bridge.setState(state = STATE_BUFFERING)
+        assertEquals(listOf("play"), taken())
+        bridge.setState(state = STATE_READY)
+        assertEquals(listOf("playing"), taken())
+    }
+
+    @Test
+    fun stopDuringAPausedSeekEndsIt() {
+        bridge.media = MediaInfo(URL)
+        bridge.state = STATE_READY
+        signals.start()
+        taken()
+        bridge.events!!.onPositionDiscontinuity(DISCONTINUITY_REASON_SEEK, 1000, 0, 0)
+        bridge.setState(state = STATE_BUFFERING)
+        assertEquals(listOf("seeking(1.0)"), taken())
+        bridge.setState(state = STATE_IDLE)
+        assertEquals(listOf("seeked"), taken())
+    }
+
+    @Test
     fun playDuringASeekIsSentAfterIt() {
-        bridge.media = MediaInfo(URL, "")
+        bridge.media = MediaInfo(URL)
         bridge.state = STATE_READY
         signals.start()
         taken()
@@ -171,20 +198,20 @@ class PlayerSignalsTest {
     fun playlistMovesOnToTheNextItem() {
         startPlaying()
         bridge.itemIndex = 1
-        bridge.media = MediaInfo("https://ik.imagekit.io/demo/b.mp4", "")
+        bridge.media = MediaInfo("https://ik.imagekit.io/demo/b.mp4")
         bridge.events!!.onPositionDiscontinuity(DISCONTINUITY_REASON_AUTO_TRANSITION, 12000, 0, 1)
         bridge.events!!.onMediaItemTransition(bridge.media, TRANSITION_AUTO)
         assertEquals(listOf("load_start(https://ik.imagekit.io/demo/b.mp4)", "play", "playing"), taken())
     }
 
     @Test
-    fun sameMediaIdIsTheSameView() {
-        bridge.media = MediaInfo(URL, "video-1")
+    fun replacingTheItemOpensANewView() {
+        bridge.media = MediaInfo(URL)
         bridge.setState(playWhenReady = true, state = STATE_READY)
         signals.start()
         taken()
-        bridge.events!!.onMediaItemTransition(MediaInfo("$URL?token=2", "video-1"), TRANSITION_PLAYLIST_CHANGED)
-        assertEquals(emptyList<String>(), taken())
+        bridge.events!!.onMediaItemTransition(MediaInfo("$URL?token=2"), TRANSITION_PLAYLIST_CHANGED)
+        assertEquals(listOf("load_start($URL?token=2)", "play", "playing"), taken())
     }
 
     @Test
@@ -256,7 +283,7 @@ class PlayerSignalsTest {
     fun replacingTheItemDropsItsFormats() {
         startPlaying()
         bridge.events!!.onVideoInputFormatChanged(format(640, 360, 800_000, codecs = "avc1.64001e"), 0)
-        bridge.media = MediaInfo("https://ik.imagekit.io/demo/b.mp4", "")
+        bridge.media = MediaInfo("https://ik.imagekit.io/demo/b.mp4")
         bridge.events!!.onMediaItemTransition(bridge.media, TRANSITION_PLAYLIST_CHANGED)
         assertNull(signals.getBitrate())
         assertNull(signals.getSnapshot().videoCodec)
@@ -284,6 +311,18 @@ class PlayerSignalsTest {
         assertEquals(1920.0, signals.getSnapshot().videoWidth!!, 0.0)
         bridge.videoSize = VideoSizeInfo(720, 576, 0, 16f / 15f)
         assertEquals(768.0, signals.getSnapshot().videoWidth!!, 0.0)
+    }
+
+    @Test
+    fun detachedSurfaceKeepsTheLastSize() {
+        startPlaying()
+        bridge.videoSize = VideoSizeInfo(1920, 1080, 0, 1f)
+        bridge.events!!.onSurfaceSizeChanged(1920, 1080)
+        bridge.events!!.onSurfaceSizeChanged(0, 0)
+        assertEquals(50.0, signals.getSnapshot().downscalePercentage!!, 0.0)
+        assertEquals(960.0, signals.getUiContext().width!!, 0.0)
+        bridge.events!!.onSurfaceSizeChanged(960, 540)
+        assertEquals(75.0, signals.getSnapshot().downscalePercentage!!, 0.0)
     }
 
     @Test

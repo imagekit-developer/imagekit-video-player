@@ -53,9 +53,8 @@ interface PlayerEvents {
     fun onPlayerReleased()
 }
 
-/** `mediaId` is `""` when the app set none, as `MediaItem.DEFAULT_MEDIA_ID`. */
 @InternalImageKitApi
-class MediaInfo(val uri: String, val mediaId: String)
+class MediaInfo(val uri: String)
 
 /** `Format` fields; ints use `Format.NO_VALUE` (-1) when unknown. */
 @InternalImageKitApi

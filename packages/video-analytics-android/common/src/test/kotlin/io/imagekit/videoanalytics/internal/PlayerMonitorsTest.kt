@@ -64,7 +64,7 @@ class PlayerMonitorsTest {
     @Test
     fun disposeShipsTheViewWithTheAndroidContext() {
         val bridge = mainBridge()
-        bridge.media = MediaInfo("https://ik.imagekit.io/demo/a.m3u8", "")
+        bridge.media = MediaInfo("https://ik.imagekit.io/demo/a.m3u8")
         bridge.playWhenReady = true
         bridge.state = PlayerConstants.STATE_READY
         val handle = PlayerMonitors.monitor(context, Any(), bridge, config(), null)
@@ -84,7 +84,7 @@ class PlayerMonitorsTest {
     @Test
     fun playerSizeKnownOnlyAfterMonitorIsSent() {
         val bridge = mainBridge()
-        bridge.media = MediaInfo("https://ik.imagekit.io/demo/a.m3u8", "")
+        bridge.media = MediaInfo("https://ik.imagekit.io/demo/a.m3u8")
         val handle = PlayerMonitors.monitor(context, Any(), bridge, config(), null)
         val density = context.resources.displayMetrics.density
         bridge.events!!.onSurfaceSizeChanged((640 * density).toInt(), (360 * density).toInt())
@@ -101,7 +101,7 @@ class PlayerMonitorsTest {
     @Test
     fun releaseEndsTheView() {
         val bridge = mainBridge()
-        bridge.media = MediaInfo("https://ik.imagekit.io/demo/a.mp4", "")
+        bridge.media = MediaInfo("https://ik.imagekit.io/demo/a.mp4")
         PlayerMonitors.monitor(context, Any(), bridge, config(), null)
         bridge.events!!.onPlayerReleased()
         assertTrue(nextBeacon().contains("\"viewend\""))

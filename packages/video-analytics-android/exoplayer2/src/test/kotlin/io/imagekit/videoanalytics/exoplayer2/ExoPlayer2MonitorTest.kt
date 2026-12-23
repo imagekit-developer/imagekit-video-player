@@ -127,6 +127,33 @@ class ExoPlayer2MonitorTest {
     }
 
     @Test
+    fun prepareAfterAttachKeepsTheSameView() {
+        player.setMediaSource(source(A, "a"))
+        val handle = monitor()
+        player.prepare()
+        player.play()
+        TestPlayerRunHelper.runUntilPlaybackState(player, Player.STATE_ENDED)
+        handle.dispose()
+        assertEquals(START + listOf("ended", "viewend"), server.rowsUntilDisposed().events())
+    }
+
+    @Test
+    fun itemsSharingAMediaIdAreSeparateViews() {
+        val handle = monitor()
+        player.setMediaSources(listOf(source(A, "same"), source(B, "same")))
+        player.prepare()
+        player.play()
+        TestPlayerRunHelper.runUntilPlaybackState(player, Player.STATE_ENDED)
+        handle.dispose()
+        val rows = server.rowsUntilDisposed()
+        assertEquals(
+            START + listOf("viewend", "videochange", "viewinit", "play", "viewstarted", "playing", "ended", "viewend"),
+            rows.events(),
+        )
+        assertEquals(listOf(A, B), rows.filter { it.event == "viewinit" }.map { it.videoSourceUrl })
+    }
+
+    @Test
     fun repeatIsASeekBackOnTheSameView() {
         val handle = monitor()
         player.repeatMode = Player.REPEAT_MODE_ONE

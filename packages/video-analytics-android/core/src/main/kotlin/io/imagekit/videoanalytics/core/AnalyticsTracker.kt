@@ -112,6 +112,10 @@ private class AnalyticsTracker(options: AnalyticsTrackerOptions) : AnalyticsTrac
     // keeps the old session_id.
     private var pendingRotation: PendingRotation? = null
 
+    // Set while a page-hide, hidden or dispose step queues its closing rows: a flush made before the
+    // step's own must also outlive the page.
+    private var closingFlushReason: FlushReason? = null
+
     // The open view's URL, from its load_start. Every row of the view carries it.
     private var viewSourceUrl: String? = null
     private val playedTime = PlayedTimeCounter(ANALYTICS_MAX_TIMEUPDATE_GAP_MS)
@@ -228,16 +232,26 @@ private class AnalyticsTracker(options: AnalyticsTrackerOptions) : AnalyticsTrac
 
     private fun capturePlayerUiContext() {
         val ui = player.getUiContext()
-        val w = ui.width ?: 0.0
-        val h = ui.height ?: 0.0
-        if (w > 0) context.playerWidthPixels = jsRound(w)
-        if (h > 0) context.playerHeightPixels = jsRound(h)
+        val w = jsRound(ui.width ?: 0.0)
+        val h = jsRound(ui.height ?: 0.0)
+        val width = if (w > 0) w else context.playerWidthPixels
+        val height = if (h > 0) h else context.playerHeightPixels
+        if (width != context.playerWidthPixels || height != context.playerHeightPixels) {
+            // Context travels per batch: rows queued under the old size ship with it; rows queued before
+            // any size was known take the first one.
+            if (context.playerWidthPixels != null || context.playerHeightPixels != null) {
+                batchQueue.flush(closingFlushReason ?: FlushReason.MANUAL)
+            }
+            context.playerWidthPixels = width
+            context.playerHeightPixels = height
+        }
         ui.autoplay?.let { context.playerAutoplay = it }
         ui.preload?.let { context.playerPreload = it }
     }
 
     private fun pushEvent(event: AnalyticsEvent) {
         debug("event ${event.event.wire}", event)
+        capturePlayerUiContext()
         batchQueue.push(encodeEventRowV1(event, clock.now()), context)
     }
 
@@ -403,7 +417,6 @@ private class AnalyticsTracker(options: AnalyticsTrackerOptions) : AnalyticsTrac
     private fun onSignal(sig: PlayerSignal) {
         when (sig) {
             is PlayerSignal.PlayerReady -> {
-                capturePlayerUiContext()
                 val playerStartupMs = jsRound(clock.monotonicNow() - initMonotonicMs)
                 val pageLoadMs = platform.getPageLoadTimeMs(initMonotonicMs)
                 stateMachine.dispatch(AnalyticsSignal.PlayerReady(playerStartupMs, pageLoadMs))
@@ -412,7 +425,6 @@ private class AnalyticsTracker(options: AnalyticsTrackerOptions) : AnalyticsTrac
             is PlayerSignal.LoadStart -> {
                 stopCountingAtJump()
                 checkSessionRotation()
-                capturePlayerUiContext()
                 val videoSourceUrl = sig.sourceUrl
                 val prevSourceUrl = viewSourceUrl
 
@@ -436,7 +448,6 @@ private class AnalyticsTracker(options: AnalyticsTrackerOptions) : AnalyticsTrac
             }
 
             is PlayerSignal.Playing -> {
-                capturePlayerUiContext()
                 stateMachine.dispatch(AnalyticsSignal.Playing, ::captureContext)
                 startCounting()
                 readBitrate()
@@ -495,8 +506,13 @@ private class AnalyticsTracker(options: AnalyticsTrackerOptions) : AnalyticsTrac
             }
 
             is PlayerSignal.Dispose -> {
-                stopCounting()
-                stateMachine.dispatch(AnalyticsSignal.Dispose, ::captureContext)
+                closingFlushReason = FlushReason.DISPOSE
+                try {
+                    stopCounting()
+                    stateMachine.dispatch(AnalyticsSignal.Dispose, ::captureContext)
+                } finally {
+                    closingFlushReason = null
+                }
                 batchQueue.dispose()
                 unsubscribeLifecycle?.invoke()
             }
@@ -506,10 +522,13 @@ private class AnalyticsTracker(options: AnalyticsTrackerOptions) : AnalyticsTrac
     // Count the time played so far, emit the closing event if any, then ship: the rows these steps
     // add go out in the same flush. Each step is isolated so a failure still ships what is queued.
     private fun onLifecycle(reason: FlushReason, beforeFlush: () -> Unit): () -> Unit = {
+        closingFlushReason = reason
         try {
             beforeFlush()
         } catch (e: Exception) {
             internalError(e)
+        } finally {
+            closingFlushReason = null
         }
         batchQueue.flush(reason)
     }

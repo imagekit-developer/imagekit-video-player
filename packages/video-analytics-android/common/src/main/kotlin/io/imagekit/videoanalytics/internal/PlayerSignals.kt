@@ -14,6 +14,7 @@ import io.imagekit.videoanalytics.internal.PlayerConstants.DISCONTINUITY_REASON_
 import io.imagekit.videoanalytics.internal.PlayerConstants.MEDIA_ITEM_TRANSITION_REASON_REPEAT
 import io.imagekit.videoanalytics.internal.PlayerConstants.STATE_BUFFERING
 import io.imagekit.videoanalytics.internal.PlayerConstants.STATE_ENDED
+import io.imagekit.videoanalytics.internal.PlayerConstants.STATE_IDLE
 import io.imagekit.videoanalytics.internal.PlayerConstants.STATE_READY
 import io.imagekit.videoanalytics.internal.PlayerConstants.SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS
 import io.imagekit.videoanalytics.internal.PlayerConstants.SUPPRESSION_REASON_UNSUITABLE_AUDIO_OUTPUT
@@ -54,7 +55,6 @@ internal class PlayerSignals(
     var onReleased: (() -> Unit)? = null
 
     private var hasView = false
-    private var viewMediaId = ""
 
     /** What the tracker was last told: stopped (initially, after pause / ended / error) or playing. */
     private var reportedStopped = true
@@ -164,7 +164,6 @@ internal class PlayerSignals(
         if (listener == null || media == null) return
         // A loop is reported by its discontinuity, as a seek back to the start.
         if (reason == MEDIA_ITEM_TRANSITION_REASON_REPEAT) return
-        if (hasView && media.mediaId.isNotEmpty() && media.mediaId == viewMediaId) return
         if (reason == MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) {
             videoFormats.clear()
             audioFormats.clear()
@@ -211,8 +210,9 @@ internal class PlayerSignals(
         audioFormats[itemIndex] = format
     }
 
+    /** 0 × 0 means the surface was detached (release, backgrounding), not resized: the last size still describes the view. */
     override fun onSurfaceSizeChanged(widthPx: Int, heightPx: Int) {
-        surfaceSize = if (widthPx > 0 && heightPx > 0) Size2D(widthPx / density, heightPx / density) else null
+        if (widthPx > 0 && heightPx > 0) surfaceSize = Size2D(widthPx / density, heightPx / density)
     }
 
     override fun onPlayerReleased() {
@@ -233,7 +233,6 @@ internal class PlayerSignals(
 
     private fun openView(media: MediaInfo) {
         hasView = true
-        viewMediaId = media.mediaId
         reportedStopped = true
         playingPending = false
         waitingReported = false
@@ -267,7 +266,8 @@ internal class PlayerSignals(
             return
         }
         if (seeking) {
-            if (state != STATE_READY && state != STATE_ENDED) return
+            // IDLE: `stop()` mid-seek. The player cannot land until it is prepared again, so the seek ends here.
+            if (state != STATE_READY && state != STATE_ENDED && state != STATE_IDLE) return
             seeking = false
             emit(PlayerSignal.Seeked)
         }

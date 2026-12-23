@@ -4,6 +4,9 @@ plugins {
 
 android {
     namespace = "io.imagekit.videoanalytics.exoplayer2"
+    defaultConfig {
+        consumerProguardFiles("consumer-rules.pro")
+    }
 }
 
 val exoplayer2 = libs.versions.exoplayer2.get()

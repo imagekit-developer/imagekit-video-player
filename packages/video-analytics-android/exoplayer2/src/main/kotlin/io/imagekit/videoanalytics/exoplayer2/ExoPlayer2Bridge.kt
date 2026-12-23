@@ -100,7 +100,7 @@ internal class ExoPlayer2Bridge(private val player: ExoPlayer) : PlayerBridge {
     }
 }
 
-private fun mediaInfo(item: MediaItem) = MediaInfo(item.localConfiguration?.uri?.toString() ?: "", item.mediaId)
+private fun mediaInfo(item: MediaItem) = MediaInfo(item.localConfiguration?.uri?.toString() ?: "")
 
 private fun formatInfo(format: Format) =
     FormatInfo(format.width, format.height, format.bitrate, format.averageBitrate, format.peakBitrate, format.codecs)
