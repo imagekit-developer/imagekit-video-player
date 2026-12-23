@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.0-beta.9]
+
+- AI chapters and subtitles follow only the base video's trim (`so`, `eo`, `du`); trims inside a layer no longer leak into their URLs
+- The default and frame posters of a trimmed video are taken from the trimmed video instead of the original
+
 ## [1.0.0-beta.8]
 
 - Subtitles and chapters that are still being generated are now handled: the player no longer fails on a 202 response and logs that they are not ready yet
@@ -7,6 +12,7 @@
 - Added `@imagekit/video-player/utils` with the helpers that build the source, poster, subtitle and chapters URLs the player loads
 - Skin colours are driven by the `--color-base`, `--color-text` and `--color-accent` tokens; unset tokens keep the existing look
 - Tooltips and menu content inherit the player's font family
+- Fixed the ±10s skip icons sitting above and left of the other control-bar icons
 
 ## [1.0.0-beta.7]
 
