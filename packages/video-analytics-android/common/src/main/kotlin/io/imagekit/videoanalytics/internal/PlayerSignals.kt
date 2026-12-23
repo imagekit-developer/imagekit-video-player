@@ -10,7 +10,6 @@ import io.imagekit.videoanalytics.core.computeScalePercentages
 import io.imagekit.videoanalytics.core.jsonStringify
 import io.imagekit.videoanalytics.internal.PlayerConstants.DISCONTINUITY_REASON_AUTO_TRANSITION
 import io.imagekit.videoanalytics.internal.PlayerConstants.DISCONTINUITY_REASON_SEEK
-import io.imagekit.videoanalytics.internal.PlayerConstants.DISCONTINUITY_REASON_SEEK_ADJUSTMENT
 import io.imagekit.videoanalytics.internal.PlayerConstants.MEDIA_ITEM_TRANSITION_REASON_REPEAT
 import io.imagekit.videoanalytics.internal.PlayerConstants.STATE_BUFFERING
 import io.imagekit.videoanalytics.internal.PlayerConstants.STATE_ENDED
@@ -175,9 +174,9 @@ internal class PlayerSignals(
         if (listener == null || !hasView) return
         // Moving to another item is a new view, opened by the media item transition that follows.
         if (oldItemIndex != newItemIndex) return
+        // SEEK_ADJUSTMENT is the player correcting where a seek or an item's start lands, not a viewer's seek.
         when (reason) {
-            DISCONTINUITY_REASON_SEEK, DISCONTINUITY_REASON_SEEK_ADJUSTMENT -> {
-                if (seeking && reason == DISCONTINUITY_REASON_SEEK_ADJUSTMENT) return
+            DISCONTINUITY_REASON_SEEK -> {
                 seeking = true
                 emit(PlayerSignal.Seeking(fromTime = oldPositionMs / 1000.0))
                 // A seek inside the buffer may never leave READY; settle it once this callback batch is done.

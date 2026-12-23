@@ -14,6 +14,7 @@ import org.junit.Test
 
 private const val URL = "https://ik.imagekit.io/demo/a.m3u8"
 private const val TRANSITION_AUTO = 1
+private const val TRANSITION_SEEK = 2
 private const val TRANSITION_PLAYLIST_CHANGED = 3
 private const val TRANSITION_REPEAT = 0
 
@@ -112,6 +113,22 @@ class PlayerSignalsTest {
         bridge.setState(state = STATE_BUFFERING)
         bridge.setState(state = STATE_READY)
         assertEquals(listOf("playing", "waiting", "playing"), taken())
+    }
+
+    @Test
+    fun startAdjustmentOnTheNextItemIsNotASeek() {
+        startPlaying()
+        val next = "https://ik.imagekit.io/demo/b.mp4"
+        bridge.events!!.onPositionDiscontinuity(DISCONTINUITY_REASON_SEEK, 3000, 0, 1)
+        bridge.itemIndex = 1
+        bridge.media = MediaInfo(next)
+        bridge.positionMs = 0
+        bridge.state = STATE_BUFFERING
+        bridge.events!!.onMediaItemTransition(bridge.media, TRANSITION_SEEK)
+        bridge.events!!.onPositionDiscontinuity(DISCONTINUITY_REASON_SEEK_ADJUSTMENT, 0, 1, 1)
+        clock.advance()
+        bridge.setState(state = STATE_READY)
+        assertEquals(listOf("load_start($next)", "play", "playing"), taken())
     }
 
     @Test
