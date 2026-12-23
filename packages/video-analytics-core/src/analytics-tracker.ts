@@ -2,7 +2,7 @@
  * Orchestrates analytics state machine, encoder, and batch queue.
  * Receives signals from the player binding, drives the state machine, and flushes events to ingest.
  */
-import type { AnalyticsEvent, IKAnalyticsClientContext } from './types';
+import type { AnalyticsEvent, FlushReason, IKAnalyticsClientContext } from './types';
 import type { AnalyticsPlatform } from './platform';
 import type { AnalyticsErrorInfo, AnalyticsPlayer, PlayerSignal } from './player';
 import {
@@ -152,13 +152,26 @@ function createTracker(options: AnalyticsTrackerOptions): AnalyticsTrackerHandle
     webdriver: device.webdriver === true ? true : undefined,
   };
 
+  // Set while a page-hide, hidden or dispose step queues its closing rows: a flush made before the
+  // step's own must also outlive the page.
+  let closingFlushReason: FlushReason | null = null;
+
   const capturePlayerUiContext = (): void => {
     try {
       const ui = player.getUiContext();
-      const w = ui.width ?? 0;
-      const h = ui.height ?? 0;
-      if (w > 0) context.player_width_pixels = Math.round(w);
-      if (h > 0) context.player_height_pixels = Math.round(h);
+      const w = Math.round(ui.width ?? 0);
+      const h = Math.round(ui.height ?? 0);
+      const width = w > 0 ? w : context.player_width_pixels;
+      const height = h > 0 ? h : context.player_height_pixels;
+      if (width !== context.player_width_pixels || height !== context.player_height_pixels) {
+        // Context travels per batch: rows queued under the old size ship with it; rows queued before
+        // any size was known take the first one.
+        if (context.player_width_pixels !== undefined || context.player_height_pixels !== undefined) {
+          batchQueue.flush(closingFlushReason ?? 'manual');
+        }
+        context.player_width_pixels = width;
+        context.player_height_pixels = height;
+      }
       if (typeof ui.autoplay === 'boolean') context.player_autoplay = ui.autoplay;
       if (typeof ui.preload === 'string') context.player_preload = ui.preload;
     } catch {
@@ -178,6 +191,7 @@ function createTracker(options: AnalyticsTrackerOptions): AnalyticsTrackerHandle
 
   const pushEvent = (event: AnalyticsEvent): void => {
     debug(`event ${event.event}`, event);
+    capturePlayerUiContext();
     batchQueue.push(encodeEventRowV1(event, clock.now()), context);
   };
 
@@ -380,7 +394,6 @@ function createTracker(options: AnalyticsTrackerOptions): AnalyticsTrackerHandle
   const onSignal = (sig: PlayerSignal): void => {
     switch (sig.type) {
       case 'player_ready': {
-        capturePlayerUiContext();
         const playerReadyMonotonic = clock.monotonicNow();
         const playerStartupMs = Math.round(playerReadyMonotonic - initMonotonicMs);
         const pageLoadMs = platform.getPageLoadTimeMs?.(initMonotonicMs);
@@ -394,7 +407,6 @@ function createTracker(options: AnalyticsTrackerOptions): AnalyticsTrackerHandle
       case 'load_start': {
         stopCountingAtJump();
         checkSessionRotation();
-        capturePlayerUiContext();
         const videoSourceUrl = sig.sourceUrl;
         const prevSourceUrl = viewSourceUrl;
 
@@ -422,7 +434,6 @@ function createTracker(options: AnalyticsTrackerOptions): AnalyticsTrackerHandle
         break;
       }
       case 'playing':
-        capturePlayerUiContext();
         stateMachine.dispatch({ type: 'playing' }, captureContext);
         startCounting();
         readBitrate();
@@ -476,8 +487,13 @@ function createTracker(options: AnalyticsTrackerOptions): AnalyticsTrackerHandle
         dispatchError(sig.error, 'native');
         break;
       case 'dispose':
-        stopCounting();
-        stateMachine.dispatch({ type: 'dispose' }, captureContext);
+        closingFlushReason = 'dispose';
+        try {
+          stopCounting();
+          stateMachine.dispatch({ type: 'dispose' }, captureContext);
+        } finally {
+          closingFlushReason = null;
+        }
         batchQueue.dispose();
         unsubscribeLifecycle();
         break;
@@ -487,10 +503,13 @@ function createTracker(options: AnalyticsTrackerOptions): AnalyticsTrackerHandle
   // Count the time played so far, emit the closing event if any, then ship: the rows these steps
   // add go out in the same flush. Each step is isolated so a failure still ships what is queued.
   const onLifecycle = (beforeFlush: () => void, reason: 'visibility_hidden' | 'pagehide') => (): void => {
+    closingFlushReason = reason;
     try {
       beforeFlush();
     } catch (err) {
       internalError(err);
+    } finally {
+      closingFlushReason = null;
     }
     try {
       batchQueue.flush(reason);

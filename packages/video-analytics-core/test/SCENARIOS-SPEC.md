@@ -100,6 +100,9 @@ Review each row's **Expected** column. That is the contract. Each row has a scen
 | L9 | pg 0, tab hidden 5,300, leave 12,700 while still hidden, then hidden (browsers fire it after `pagehide`) | Playing 12,700; a `timeupdate` at 5,300; nothing after `viewend` |
 | L10 | 3 s video: pg 0, ended 3,000; the app loads the same URL again 3,000 (a replay that sets the source again), pl + pg 3,000, ended 6,000, leave 7,000 | 2 views; the first ends `videochange`, playing 3,000; the second playing 3,000 |
 | L11 | pg 0; the same URL loads again 5,000, pl 5,002, pg 5,500, leave 8,000 | 2 views; the first ends `videochange`, playing 5,000; the second startup 498 |
+| L12 | pg 0 in a 960 × 540 player; the player becomes 400 × 225 at 3,100 (a phone rotated); pa 5,000, leave 8,000 | Playing 5,000; rows before 3,100 carry 960 × 540, rows from the next one on carry 400 × 225 |
+| L13 | pg 0 in a 960 × 540 player; 400 × 225 at 3,100; leave 3,500 (before the next row) | Playing 3,500; the rows sent at the leave are split by size, and every batch goes out as `pagehide` |
+| L14 | As L13, but the app calls `tracker.dispose()` at 3,500 | Playing 3,500, ends `dispose`; every batch at the dispose goes out as `dispose` |
 
 ## Checked on every fixture
 
@@ -107,4 +110,5 @@ Review each row's **Expected** column. That is the contract. Each row has a scen
 - At most one `viewend` and one `viewstarted` per view.
 - `rebufferstart` and `rebufferend` alternate; none is left open.
 - `playing_time_ms` never decreases within a view.
+- Every batch sent while the page hides, the tab is hidden or the tracker is disposed has the reason `pagehide`, `visibility_hidden` or `dispose` (the web transport keeps only those alive).
 - The tracker logs no warning.

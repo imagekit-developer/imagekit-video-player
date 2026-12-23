@@ -36,6 +36,8 @@ interface FixtureSignal {
   bitrate?: number;
   rate?: number;
   catchUp?: boolean;
+  width?: number;
+  height?: number;
 }
 
 interface ViewMetrics {
@@ -239,8 +241,11 @@ class FakePlayer implements AnalyticsPlayer {
     if (wasAdvancing) this.start();
   }
 
+  width = 960;
+  height = 540;
+
   getUiContext() {
-    return { width: 960, height: 540, autoplay: false, preload: 'metadata' };
+    return { width: this.width, height: this.height, autoplay: false, preload: 'metadata' };
   }
 
   getSnapshot() {
@@ -269,7 +274,7 @@ type Ev = Record<string, unknown>;
 
 function decodeRows(request: IKAnalyticsIngestRequestV1): Ev[] {
   return request.e.map((row) => {
-    const ev: Ev = { session_id: request.c.s };
+    const ev: Ev = { session_id: request.c.s, player_width_pixels: request.c.pw, player_height_pixels: request.c.ph };
     EVENT_FIELDS_V1.forEach((field, i) => {
       if (row[i] !== null && row[i] !== undefined) ev[field] = row[i];
     });
@@ -280,13 +285,20 @@ function decodeRows(request: IKAnalyticsIngestRequestV1): Ev[] {
 interface RunOutput {
   events: Ev[];
   warnings: string[];
+  /** Batches a closing step sent without a reason the web transport keeps alive. */
+  flushProblems: string[];
 }
+
+const CLOSING_STEPS = new Set(['unload', 'suspend', 'hidden', 'dispose', 'tracker_dispose']);
+const KEEPALIVE_REASONS = new Set(['pagehide', 'visibility_hidden', 'dispose']);
 
 function runFixture(fx: Fixture): RunOutput {
   const vt = new VirtualTime();
   const restoreTimers = forbidGlobalTimers();
   const events: Ev[] = [];
   const warnings: string[] = [];
+  const flushProblems: string[] = [];
+  let closingStep: string | null = null;
   let lifecycle: LifecycleHandlers | null = null;
   const memory = new Map<string, string>();
   const storage: KeyValueStorage = {
@@ -313,6 +325,9 @@ function runFixture(fx: Fixture): RunOutput {
     transport: {
       supportsCompression: true,
       send(request: IKAnalyticsIngestRequestV1) {
+        if (closingStep && !KEEPALIVE_REASONS.has(request.r)) {
+          flushProblems.push(`${closingStep} at ${vt.now}: a batch went out as "${request.r}", not kept alive`);
+        }
         events.push(...decodeRows(request));
         return Promise.resolve({ jsonBytes: 0, urlBytes: 0, gzipped: true });
       },
@@ -343,14 +358,16 @@ function runFixture(fx: Fixture): RunOutput {
 
     for (const s of fx.signals) {
       vt.runUntil(s.t);
+      closingStep = CLOSING_STEPS.has(s.type) ? s.type : null;
       applySignal(s, player, tracker, () => lifecycle);
+      closingStep = null;
     }
     player.stop();
     vt.runUntil(vt.now + DRAIN_MS);
   } finally {
     restoreTimers();
   }
-  return { events, warnings };
+  return { events, warnings, flushProblems };
 }
 
 function applySignal(
@@ -396,6 +413,10 @@ function applySignal(
     }
     case 'rate':
       return player.setRate(s.rate ?? 1);
+    case 'resize':
+      player.width = s.width ?? player.width;
+      player.height = s.height ?? player.height;
+      return;
     case 'report_error':
       return tracker.reportError({ code: s.code ?? 'fixture_reported' });
     case 'unload':
@@ -527,6 +548,9 @@ const ROW_ID_FIELDS: Partial<Record<string, 'v' | 's'>> = {
   previous_session_id: 's',
 };
 const ROW_OMITTED = new Set(['event_time', 'event_order', 'event_id', 'event', 'playback_id']);
+// Sent once per batch; kept only when they change from the previous row, starting from the player's 960 × 540.
+const ROW_PLAYER_FIELDS = ['player_width_pixels', 'player_height_pixels'] as const;
+const ROW_PLAYER_START: Record<string, unknown> = { player_width_pixels: 960, player_height_pixels: 540 };
 // Constant within a view, so kept only when they change, to keep the rows short.
 const ROW_MEDIA_FIELDS = new Set([
   'video_source_url',
@@ -550,6 +574,7 @@ function fixtureRows(events: Ev[]): Row[] {
     return aliases.get(key)!;
   };
   const lastMedia = new Map<string, Record<string, string>>();
+  const lastPlayer = { ...ROW_PLAYER_START };
 
   return events.map((e) => {
     const view = alias('v', e.playback_id);
@@ -573,6 +598,11 @@ function fixtureRows(events: Ev[]): Row[] {
         media[field] = key;
       }
       row[field] = shown;
+    }
+    for (const field of ROW_PLAYER_FIELDS) {
+      if (e[field] === lastPlayer[field]) continue;
+      lastPlayer[field] = e[field];
+      row[field] = e[field];
     }
     return row;
   });
@@ -647,7 +677,7 @@ function main(): void {
   let updated = 0;
   const rows: string[] = [];
   for (const { fx, file } of fixtures) {
-    const { events, warnings } = runFixture(fx);
+    const { events, warnings, flushProblems } = runFixture(fx);
     const views = groupByPlayback(events);
     const actual = [...views.values()].map(metricsFor);
     const sentRows = fixtureRows(events);
@@ -663,6 +693,7 @@ function main(): void {
       ...diffViews(fx.expected, actual),
       ...invariantViolations(views),
       ...warnings.map((w) => `warning: ${w}`),
+      ...flushProblems,
       ...rowProblems,
     ];
     const pass = problems.length === 0;
