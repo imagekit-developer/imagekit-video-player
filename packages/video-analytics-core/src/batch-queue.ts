@@ -5,7 +5,7 @@
  */
 import type { FlushReason, IKAnalyticsClientContext } from './types';
 import type { AnalyticsClock, AnalyticsTransport } from './platform';
-import { buildIngestRequestV1 } from './wire-format-v1';
+import { buildIngestRequestV1, utf8Length } from './wire-format-v1';
 import { scheduleRepeating } from './timers';
 import { ANALYTICS_RAW_JSON_FLUSH_THRESHOLD, ANALYTICS_URL_SAFE_LIMIT_BYTES } from './constants';
 
@@ -33,7 +33,7 @@ export function createBatchQueue(opts: BatchQueueOptions): BatchQueue {
     ? ANALYTICS_RAW_JSON_FLUSH_THRESHOLD
     : Math.floor(ANALYTICS_URL_SAFE_LIMIT_BYTES / 1.37);
   const rows: Array<Array<unknown>> = [];
-  // JSON length of the queued rows, separators included.
+  // UTF-8 byte length of the queued rows' JSON, separators included.
   let rowsJsonLength = 0;
   let lastContext: IKAnalyticsClientContext | null = null;
   let stopInterval: (() => void) | null = null;
@@ -56,13 +56,13 @@ export function createBatchQueue(opts: BatchQueueOptions): BatchQueue {
 
   function projectedBatchJsonLength(context: IKAnalyticsClientContext): number {
     const envelope = JSON.stringify(buildIngestRequestV1(context, [], 'size_limit', clock.now()));
-    return envelope.length + rowsJsonLength;
+    return utf8Length(envelope) + rowsJsonLength;
   }
 
   function push(row: Array<unknown>, context: IKAnalyticsClientContext) {
     if (disposed) return;
     lastContext = context;
-    rowsJsonLength += JSON.stringify(row).length + (rows.length > 0 ? 1 : 0);
+    rowsJsonLength += utf8Length(JSON.stringify(row)) + (rows.length > 0 ? 1 : 0);
     rows.push(row);
 
     if (rows.length >= maxBatchSize) {

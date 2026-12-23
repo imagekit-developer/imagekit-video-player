@@ -10,7 +10,7 @@ show for it, and `rows`: every row the tracker sent for it.
 | `playing-time.json` | P1–P8 |
 | `rebuffering.json` | R1–R8 |
 | `seeking.json` | S1–S10 |
-| `lifecycle.json` | L1–L9 |
+| `lifecycle.json` | L1–L14 |
 
 The web core runs them with `yarn test` (`../run-fixtures.ts`); the Android and iOS ports must
 run the same files with the same rules and get the same numbers and the same rows.
@@ -63,6 +63,7 @@ scenarios run whose rows changed (review the diff: it shows exactly which rows c
 | `report_error` (`code`) | `tracker.reportError` (non-fatal) |
 | `rendition_change` (`bitrate`) | Rendition on screen changes to `bitrate` |
 | `rate` (`rate`) | Playback speed changes; no signal |
+| `resize` (`width`, `height`) | The player box changes size (starts at 960 × 540); no signal |
 | `unload` | Lifecycle `onUnload` (web: `pagehide`, not persisted) |
 | `suspend` | Lifecycle `onSuspend` (web: `pagehide` into the back/forward cache) |
 | `hidden` | Lifecycle `onHidden` |
@@ -99,6 +100,8 @@ reduced the way `playback_agg_mv` and the dashboard queries do:
 - `playing_time_ms` never decreases within a view.
 - No `timeupdate` before the view's first `playing`, or after `pause`, `ended` or `error` until the next `playing`.
 - Every `timeupdate` carries `played_delta_ms` > 0.
+- Every batch sent during an `unload`, `suspend`, `hidden`, `dispose` or `tracker_dispose` step has the
+  reason `pagehide`, `visibility_hidden` or `dispose`.
 - The tracker logs no warning.
 
 A fixture with `knownBug` is reported as `known` while it fails, and fails the run once it
@@ -125,5 +128,7 @@ object per line:
   `video_height_pixels`, `video_total_duration_ms`, `video_upscale_percentage`,
   `video_downscale_percentage`, `audio_codec`, `video_codec`) are included only when they differ
   from that view's previous row.
+- `player_width_pixels` and `player_height_pixels` come from the row's batch context and are
+  included only when they differ from the previous row's, starting from the player's 960 × 540.
 
 A port's runner builds the same objects and compares them field by field.

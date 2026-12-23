@@ -36,7 +36,7 @@ package final class BatchQueue {
     private let clock: any AnalyticsClock
     private let rawFlushThreshold: Int
     private var rows: [[Any]] = []
-    // JSON length of the queued rows, separators included, in UTF-16 code units like `String.length`.
+    // UTF-8 byte length of the queued rows' JSON, separators included.
     private var rowsJsonLength = 0
     private var lastContext: IKAnalyticsClientContext?
     private var stopInterval: (@MainActor () -> Void)?
@@ -88,14 +88,14 @@ package final class BatchQueue {
 
     private func projectedBatchJsonLength(_ context: IKAnalyticsClientContext) throws -> Int {
         let envelope = try jsonStringify(buildIngestRequestV1(context, [], .sizeLimit, clock.now()).jsonObject)
-        return envelope.utf16.count + rowsJsonLength
+        return envelope.utf8.count + rowsJsonLength
     }
 
     /// `row` from `encodeEventRowV1`; `context` is sent once per batch, so it must not change under queued rows.
     package func push(_ row: [Any], _ context: IKAnalyticsClientContext) throws {
         if disposed { return }
         lastContext = context
-        rowsJsonLength += try jsonStringify(row).utf16.count + (rows.count > 0 ? 1 : 0)
+        rowsJsonLength += try jsonStringify(row).utf8.count + (rows.count > 0 ? 1 : 0)
         rows.append(row)
 
         if rows.count >= maxBatchSize {

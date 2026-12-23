@@ -212,7 +212,7 @@ package func buildIngestRequestV1(
     IKAnalyticsIngestRequestV1(
         v: wireVersion,
         b: "b_\(dateNowMs())_\(randomBase36(8))",
-        t: sentAtMs,
+        t: sentAtMs.rounded(.towardZero),
         r: flushReason.rawValue,
         c: encodeContextV1(context),
         e: rows
