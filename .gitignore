@@ -6,3 +6,5 @@ old-code
 **/.astro
 .build/
 .swiftpm/
+xcuserdata/
+examples/ios/build/

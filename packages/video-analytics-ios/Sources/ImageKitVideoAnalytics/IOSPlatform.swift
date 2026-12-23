@@ -141,8 +141,10 @@ final class IOSPlatform: AnalyticsPlatform {
         appLifecycle
     }
 
+    var ingestUrl: URL?
+
     var transport: any AnalyticsTransport {
-        trackingTransport
+        ingestUrl.map { IngestUrlOverrideTransport(trackingTransport, ingestUrl: $0) } ?? trackingTransport
     }
 
     /// Sees every log call before it is written (tests).

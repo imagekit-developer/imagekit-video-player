@@ -55,6 +55,8 @@ public enum ImageKitVideoAnalytics {
         public var mapError: (@MainActor (ErrorInfo) throws -> MappedError?)?
         /// Logs every event and beacon (os_log, subsystem `io.imagekit.video-analytics`).
         public var debug: Bool
+        /// Ingest endpoint; `nil` sends to production.
+        @_spi(Internal) public var ingestUrl: URL?
 
         public init(
             userId: String? = nil,
@@ -159,6 +161,7 @@ extension ImageKitVideoAnalytics {
         }
         (objc_getAssociatedObject(player, &monitorAssociationKey) as? MonitorRetainer)?.monitor.dispose()
 
+        platform.ingestUrl = config.ingestUrl
         let clock = platform.systemClock
         let adapter = AVPlayerAdapter(player: player, surface: surface, monotonicNow: { clock.monotonicNow() })
         // `playerready` is sent at monitor(): player startup is reported as 0 (not measured).
