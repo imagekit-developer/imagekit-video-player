@@ -3,8 +3,6 @@
 Playback analytics for ExoPlayer: views, startup time, rebuffering, errors, bitrate and renditions, reported to
 your ImageKit dashboard. It sends the same data as the ImageKit web player and iOS SDK.
 
-> Not on Maven Central yet. Until then, build it from this repository (see [Development](#development)).
-
 ## Requirements
 
 - ExoPlayer 2.17.0–2.19.1 (`com.google.android.exoplayer`). Media3 is not supported yet.
@@ -111,3 +109,14 @@ same PR.
 
 Needs JDK 17+ and the Android SDK (`ANDROID_HOME` or `local.properties`). The demo app in
 [`examples/android`](../../examples/android) builds against this folder, so you can try changes on a device.
+
+## Releasing
+
+1. Set `VERSION_NAME` in `gradle.properties` and merge it.
+2. Publish a GitHub release tagged `android-v<VERSION_NAME>`, e.g. `android-v0.1.0`. The
+   [Publish Android SDK](../../.github/workflows/publish-android.yml) workflow runs the tests and uploads
+   `io.imagekit:video-analytics-core`, `-common` and `-exoplayer2` to Maven Central.
+3. In the [Central Portal](https://central.sonatype.com/publishing/deployments), check the deployment and press
+   Publish. It shows up on Maven Central within about 30 minutes.
+
+`./gradlew publishToMavenLocal` builds the same artifacts into `~/.m2` without a signing key.
