@@ -12,11 +12,13 @@ your ImageKit dashboard. It sends the same data as the ImageKit web player and i
 
 ## Install
 
+<!-- x-release-please-start-version -->
 ```kotlin
 dependencies {
-    implementation("io.imagekit:video-analytics-exoplayer2:0.1.0")
+    implementation("io.imagekit:video-analytics-exoplayer2:1.0.0-beta.10")
 }
 ```
+<!-- x-release-please-end -->
 
 The SDK uses the ExoPlayer version your app already has and adds no other dependency besides `kotlin-stdlib`.
 It ships its own R8 / ProGuard rules, so minified apps need no extra configuration.
@@ -112,8 +114,8 @@ Needs JDK 17+ and the Android SDK (`ANDROID_HOME` or `local.properties`). The de
 
 ## Releasing
 
-1. Set `VERSION_NAME` in `gradle.properties` and merge it.
-2. Publish a GitHub release tagged `android-v<VERSION_NAME>`, e.g. `android-v0.1.0`. The
+1. Merge the open `android` release PR. release-please keeps it up to date with the next version and changelog.
+2. That creates the `android-v<version>` release. The
    [Publish Android SDK](../../.github/workflows/publish-android.yml) workflow runs the tests and uploads
    `io.imagekit:video-analytics-core`, `-common` and `-exoplayer2` to Maven Central.
 3. In the [Central Portal](https://central.sonatype.com/publishing/deployments), check the deployment and press

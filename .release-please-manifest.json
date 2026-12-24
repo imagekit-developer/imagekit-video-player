@@ -1,0 +1,5 @@
+{
+  "packages": "1.0.0-beta.10",
+  "packages/video-analytics-android": "1.0.0-beta.10",
+  "packages/video-analytics-ios": "1.0.0-beta.10"
+}

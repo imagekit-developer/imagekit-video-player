@@ -1,0 +1,37 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "release-type": "simple",
+  "separate-pull-requests": true,
+  "bump-minor-pre-major": true,
+  "versioning": "prerelease",
+  "prerelease": true,
+  "prerelease-type": "beta",
+  "packages": {
+    "packages": {
+      "component": "@imagekit/video-player",
+      "tag-separator": "@",
+      "include-v-in-tag": false,
+      "changelog-path": "video-player/CHANGELOG.md",
+      "extra-files": [
+        { "type": "json", "path": "video-player/package.json", "jsonpath": "$.version" }
+      ]
+    },
+    "packages/video-analytics-android": {
+      "component": "android",
+      "extra-files": [
+        { "type": "generic", "path": "gradle.properties" },
+        { "type": "generic", "path": "README.md" }
+      ]
+    },
+    "packages/video-analytics-ios": {
+      "component": "ios",
+      "pull-request-title-pattern": "chore${scope}: release ios ${version}",
+      "include-component-in-tag": false,
+      "include-v-in-tag": false,
+      "extra-files": [
+        { "type": "generic", "path": "Sources/ImageKitVideoAnalytics/ImageKitVideoAnalytics.swift" },
+        { "type": "generic", "path": "README.md" }
+      ]
+    }
+  }
+}
