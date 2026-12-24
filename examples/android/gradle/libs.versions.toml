@@ -1,0 +1,18 @@
+[versions]
+agp = "9.5.3"
+kotlin = "2.3.20"
+# Oldest supported version; try others with -PexoplayerVersion=2.19.1
+exoplayer = "2.17.0"
+# Newest BOM that compiles against android-37.0 (Compose 1.13 needs 37.1).
+composeBom = "2026.09.00"
+activityCompose = "1.13.0"
+
+[libraries]
+compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
+compose-material3 = { module = "androidx.compose.material3:material3" }
+compose-ui = { module = "androidx.compose.ui:ui" }
+activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }

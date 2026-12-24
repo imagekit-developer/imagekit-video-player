@@ -4,3 +4,7 @@ old-code
 .yarn
 .astro
 **/.astro
+.build/
+.swiftpm/
+xcuserdata/
+examples/ios/build/
