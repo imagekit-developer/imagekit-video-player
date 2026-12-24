@@ -10,10 +10,12 @@ junit = "4.13.2"
 robolectric = "4.18.1"
 # Oldest supported; the bindings compile against it. CI runs the tests on newer ones (-Pexoplayer2TestVersion).
 exoplayer2 = "2.17.0"
+mavenPublish = "0.37.0"
 
 [libraries]
 android-gradle-plugin = { module = "com.android.tools.build:gradle", version.ref = "agp" }
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
+maven-publish-gradle-plugin = { module = "com.vanniktech:gradle-maven-publish-plugin", version.ref = "mavenPublish" }
 junit = { module = "junit:junit", version.ref = "junit" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 exoplayer2-core = { module = "com.google.android.exoplayer:exoplayer-core" }

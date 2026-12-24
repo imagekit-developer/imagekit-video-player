@@ -1,5 +1,6 @@
 plugins {
     id("imagekit.android-library")
+    id("imagekit.publish")
 }
 
 android {
