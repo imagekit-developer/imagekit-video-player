@@ -1,0 +1,56 @@
+name: Publish Android SDK
+
+# A release tagged android-vX.Y.Z uploads the SDK to Maven Central, where it waits for someone to press
+# Publish in the Central Portal (central.sonatype.com). Run it by hand to upload again after a failure.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: publish
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'android-v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: packages/video-analytics-android
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Check the tag matches VERSION_NAME
+        if: github.event_name == 'release'
+        run: |
+          VERSION=$(grep '^VERSION_NAME=' gradle.properties | cut -d= -f2)
+          TAG="${{ github.event.release.tag_name }}"
+          if [ "$TAG" != "android-v$VERSION" ]; then
+            echo "::error::Tag $TAG does not match VERSION_NAME=$VERSION in gradle.properties"
+            exit 1
+          fi
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Tests
+        run: ./gradlew test --console=plain
+
+      - name: Upload to Maven Central
+        run: |
+          if [ -z "$ORG_GRADLE_PROJECT_mavenCentralUsername" ] || [ -z "$ORG_GRADLE_PROJECT_signingInMemoryKey" ]; then
+            echo "::error::The Sonatype and GPG signing secrets are not available to this repository"
+            exit 1
+          fi
+          ./gradlew publishToMavenCentral --console=plain
+        env:
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.IMAGE_KIT_SONATYPE_USERNAME || secrets.SONATYPE_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.IMAGE_KIT_SONATYPE_PASSWORD || secrets.SONATYPE_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.IMAGE_KIT_SONATYPE_GPG_SIGNING_KEY || secrets.GPG_SIGNING_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.IMAGE_KIT_SONATYPE_GPG_SIGNING_PASSWORD || secrets.GPG_SIGNING_PASSWORD }}
