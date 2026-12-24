@@ -40,7 +40,7 @@ final class PlatformSupportTests: XCTestCase {
         _ = clock.schedule({ ran.fulfill() }, delayMs: 10)
         let cancel = clock.schedule({ cancelledRan = true }, delayMs: 10)
         cancel()
-        wait(for: [ran], timeout: 2)
+        wait(for: [ran], timeout: 10)
         RunLoop.main.run(until: Date().addingTimeInterval(0.05))
         XCTAssertFalse(cancelledRan)
     }

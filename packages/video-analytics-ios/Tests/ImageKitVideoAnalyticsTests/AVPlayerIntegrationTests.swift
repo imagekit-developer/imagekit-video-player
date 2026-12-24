@@ -435,12 +435,14 @@ final class AVPlayerIntegrationTests: XCTestCase {
         var started = SystemClock.monotonicMs()
         h.player.seek(to: CMTime(seconds: 40, preferredTimescale: 600), completionHandler: firstCompletion.handler)
         let first = try XCTUnwrap(h.waitFor("seeked", timeout: 5), "\(h.names)")
+        h.waitUntil(5) { firstCompletion.ms != nil }
         let firstReal = try XCTUnwrap(firstCompletion.ms) - started
         h.wait(0.6)
         let secondCompletion = Completion()
         started = SystemClock.monotonicMs()
         h.player.seek(to: CMTime(seconds: 60, preferredTimescale: 600), completionHandler: secondCompletion.handler)
         let second = try XCTUnwrap(h.waitFor("seeked", count: 2, timeout: 5), "\(h.names)")
+        h.waitUntil(5) { secondCompletion.ms != nil }
         let secondReal = try XCTUnwrap(secondCompletion.ms) - started
         h.wait(0.6)
         h.player.play()
