@@ -18,6 +18,7 @@ ImageKit's video player is an advanced video player built on top of [Video.js 8.
 - **Custom branding**: Add a clickable logo to brand your video player.
 - **Playlists and recommendations**: Create playlists with scrollable widgets or show recommended videos when playback ends.
 - **Shoppable Video**: Make videos shoppable by displaying product images alongside videos.
+- **Playback analytics**: Measure views, startup time, rebuffering, errors and quality in your ImageKit dashboard by setting `analytics.enabled`, with custom dimensions and error mapping.
 
 ## Installation
 

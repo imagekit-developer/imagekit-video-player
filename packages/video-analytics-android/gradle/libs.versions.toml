@@ -1,0 +1,21 @@
+[versions]
+kotlin = "2.3.20"
+# Oldest Kotlin whose compiler must be able to read our classes, and the stdlib we put on customers' classpath.
+kotlinCompat = "1.9"
+kotlinStdlib = "1.9.24"
+agp = "9.5.3"
+compileSdk = "37"
+minSdk = "21"
+junit = "4.13.2"
+robolectric = "4.18.1"
+# Oldest supported; the bindings compile against it. CI runs the tests on newer ones (-Pexoplayer2TestVersion).
+exoplayer2 = "2.17.0"
+
+[libraries]
+android-gradle-plugin = { module = "com.android.tools.build:gradle", version.ref = "agp" }
+kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
+junit = { module = "junit:junit", version.ref = "junit" }
+robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
+exoplayer2-core = { module = "com.google.android.exoplayer:exoplayer-core" }
+exoplayer2-testutils = { module = "com.google.android.exoplayer:exoplayer-testutils" }
+exoplayer2-robolectricutils = { module = "com.google.android.exoplayer:exoplayer-robolectricutils" }

@@ -1,0 +1,4 @@
+// Change the bundle id to one of your own to run on a device (it must be unique to your Apple ID),
+// and set your team here or in the target's Signing & Capabilities tab.
+PRODUCT_BUNDLE_IDENTIFIER = io.imagekit.VideoAnalyticsDemo
+DEVELOPMENT_TEAM =

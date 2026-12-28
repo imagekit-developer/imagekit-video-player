@@ -1,0 +1,79 @@
+name: iOS analytics SDK
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'packages/video-analytics-ios/**'
+      - 'packages/video-analytics-core/test/fixtures/**'
+      - 'Package.swift'
+      - 'examples/ios/**'
+      - '.github/workflows/analytics-ios.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'packages/video-analytics-ios/**'
+      - 'packages/video-analytics-core/test/fixtures/**'
+      - 'Package.swift'
+      - 'examples/ios/**'
+      - '.github/workflows/analytics-ios.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_26.6.app
+  SIMULATOR: platform=iOS Simulator,name=iPhone 17,OS=26.5
+
+jobs:
+  test:
+    name: Tests and builds
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - run: xcodebuild -version
+
+      # The golden fixtures read files from the repo, so they run here and skip on the simulator.
+      - name: Core fixtures and adapter unit tests (macOS)
+        run: swift test
+
+      # The AVPlayer integration tests stream real videos; a retry absorbs a slow network.
+      - name: Unit and AVPlayer integration tests (iOS Simulator)
+        run: >
+          xcodebuild test
+          -scheme ImageKitVideoAnalytics
+          -destination "$SIMULATOR"
+          -resultBundlePath build/Tests.xcresult
+          -retry-tests-on-failure -test-iterations 3
+          CODE_SIGNING_ALLOWED=NO
+
+      - name: Release build for devices
+        run: >
+          xcodebuild build
+          -scheme ImageKitVideoAnalytics
+          -destination 'generic/platform=iOS'
+          -configuration Release
+          CODE_SIGNING_ALLOWED=NO
+
+      - name: Demo app builds
+        working-directory: examples/ios
+        run: >
+          xcodebuild build
+          -project VideoAnalyticsDemo.xcodeproj
+          -scheme VideoAnalyticsDemo
+          -destination "$SIMULATOR"
+          CODE_SIGNING_ALLOWED=NO
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-test-results
+          path: build/Tests.xcresult
+          retention-days: 7

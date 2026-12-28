@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.0-beta.10]
+
+- A play pressed while the source is still being prepared now plays that video once it is ready
+- Fixed the playlist's `playOnSelect` option being ignored
+- Added `setCustomDimensions()` / `getCustomDimensions()` to change analytics custom dimensions at runtime
+- Analytics accuracy fixes: startup time, source URL, player size and replays are now reported correctly
+
 ## [1.0.0-beta.9]
 
 - AI chapters and subtitles follow only the base video's trim (`so`, `eo`, `du`); trims inside a layer no longer leak into their URLs

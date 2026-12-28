@@ -1,0 +1,78 @@
+name: Android analytics SDK
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'packages/video-analytics-android/**'
+      - 'packages/video-analytics-core/test/fixtures/**'
+      - 'examples/android/**'
+      - '.github/workflows/analytics-android.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'packages/video-analytics-android/**'
+      - 'packages/video-analytics-core/test/fixtures/**'
+      - 'examples/android/**'
+      - '.github/workflows/analytics-android.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests (ExoPlayer ${{ matrix.exoplayer }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # The bindings compile against the oldest (libs.versions.toml); tests run on each supported line.
+        exoplayer: ['2.17.0', '2.18.7', '2.19.1']
+    defaults:
+      run:
+        working-directory: packages/video-analytics-android
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Unit and Robolectric tests
+        run: ./gradlew test -Pexoplayer2TestVersion=${{ matrix.exoplayer }} --console=plain
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports-exoplayer-${{ matrix.exoplayer }}
+          path: packages/video-analytics-android/**/build/reports/tests/
+          retention-days: 7
+
+  demo:
+    name: Demo app builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: examples/android
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Assemble the demo against this working copy of the SDK
+        run: ./gradlew assembleDebug --console=plain
