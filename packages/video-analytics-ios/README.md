@@ -3,9 +3,6 @@
 Playback analytics for `AVPlayer`: views, startup time, rebuffering, errors, bitrate and renditions, reported to
 your ImageKit dashboard. It sends the same data as the ImageKit web player and Android SDK.
 
-> Not released yet. The first release will be tagged `1.0.0-beta.10`; until then, depend on a branch or commit of this
-> repository.
-
 ## Requirements
 
 - iOS 15 or later.
