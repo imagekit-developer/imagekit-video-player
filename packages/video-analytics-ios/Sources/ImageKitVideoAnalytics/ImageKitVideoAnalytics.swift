@@ -109,6 +109,7 @@ private final class MonitorRetainer: Sendable {
 extension ImageKitVideoAnalytics {
     /// Tracks the player of `playerViewController`; player size and scale come from its video bounds.
     @MainActor
+    @discardableResult
     public static func monitor(
         playerViewController: AVPlayerViewController,
         imagekitId: String,
@@ -125,6 +126,7 @@ extension ImageKitVideoAnalytics {
 
     /// Tracks the player of `playerLayer`; player size and scale come from the layer.
     @MainActor
+    @discardableResult
     public static func monitor(playerLayer: AVPlayerLayer, imagekitId: String, config: Config = Config()) -> Monitor {
         monitor(
             player: playerLayer.player,
@@ -138,6 +140,7 @@ extension ImageKitVideoAnalytics {
     /// Tracks a player drawn by a custom view. `playerSize` is the size it is shown at, in points;
     /// update it with `Monitor.setPlayerSize(_:)`.
     @MainActor
+    @discardableResult
     public static func monitor(
         player: AVPlayer,
         playerSize: CGSize,
