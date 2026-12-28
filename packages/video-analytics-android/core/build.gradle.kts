@@ -1,5 +1,6 @@
 plugins {
     id("imagekit.kotlin-library")
+    id("imagekit.publish")
 }
 
 dependencies {
