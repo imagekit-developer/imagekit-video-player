@@ -28,7 +28,7 @@ android {
 val exoplayer = providers.gradleProperty("exoplayerVersion").getOrElse(libs.versions.exoplayer.get())
 
 dependencies {
-    implementation("io.imagekit:video-analytics-exoplayer2:0.1.0")
+    implementation("io.imagekit:video-analytics-exoplayer2:1.0.0-beta.10")
     for (module in listOf("core", "hls", "dash", "ui")) {
         implementation("com.google.android.exoplayer:exoplayer-$module:$exoplayer")
     }

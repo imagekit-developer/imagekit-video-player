@@ -1,0 +1,28 @@
+name: Release Please
+
+# Keeps one open release PR per package. Merging one creates its tag and GitHub release, which starts
+# publish.yml (npm) or publish-android.yml (Maven Central). For iOS the tag itself is the release.
+on:
+  push:
+    branches: [main]
+  # Manual trigger, e.g. for the first run or when GitHub drops the push event for a merge.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    # Off until the repository variable is set: the first run needs all three starting tags to exist.
+    if: github.repository == 'imagekit-developer/imagekit-video-player' && vars.RELEASE_PLEASE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Not GITHUB_TOKEN: releases made with it don't start the publish workflows.
+      - uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4.4.1
+        with:
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}

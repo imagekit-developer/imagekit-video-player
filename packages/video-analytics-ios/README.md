@@ -3,7 +3,7 @@
 Playback analytics for `AVPlayer`: views, startup time, rebuffering, errors, bitrate and renditions, reported to
 your ImageKit dashboard. It sends the same data as the ImageKit web player and Android SDK.
 
-> Not released yet. The first release will be tagged `0.1.0`; until then, depend on a branch or commit of this
+> Not released yet. The first release will be tagged `1.0.0-beta.10`; until then, depend on a branch or commit of this
 > repository.
 
 ## Requirements
@@ -14,15 +14,17 @@ your ImageKit dashboard. It sends the same data as the ImageKit web player and A
 
 ## Install
 
+<!-- x-release-please-start-version -->
+
 In Xcode: **File → Add Package Dependencies…**, enter
-`https://github.com/imagekit-developer/imagekit-video-player`, choose **Up to Next Major Version** from `0.1.0`,
+`https://github.com/imagekit-developer/imagekit-video-player`, choose **Up to Next Major Version** from `1.0.0-beta.10`,
 and add the **ImageKitVideoAnalytics** library to your app target.
 
 Or in `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/imagekit-developer/imagekit-video-player", from: "0.1.0"),
+    .package(url: "https://github.com/imagekit-developer/imagekit-video-player", from: "1.0.0-beta.10"),
 ],
 targets: [
     .target(name: "YourApp", dependencies: [
@@ -30,6 +32,8 @@ targets: [
     ]),
 ]
 ```
+
+<!-- x-release-please-end -->
 
 The SDK has no dependencies besides Apple's frameworks.
 

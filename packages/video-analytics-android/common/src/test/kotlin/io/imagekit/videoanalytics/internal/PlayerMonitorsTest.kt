@@ -5,6 +5,7 @@ import android.content.res.Configuration
 import android.os.Looper
 import com.sun.net.httpserver.HttpServer
 import io.imagekit.videoanalytics.AnalyticsConfig
+import io.imagekit.videoanalytics.common.BuildConfig
 import io.imagekit.videoanalytics.core.LifecycleHandlers
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -76,7 +77,7 @@ class PlayerMonitorsTest {
         }
         assertTrue(beacon, beacon.contains("\"r\":\"dispose\""))
         assertTrue(beacon, beacon.contains("\"ik\":\"ik_test\""))
-        assertTrue(beacon, beacon.contains("\"ip\":\"imagekit-video-analytics-android\",\"ipv\":\"0.1.0\""))
+        assertTrue(beacon, beacon.contains("\"ip\":\"imagekit-video-analytics-android\",\"ipv\":\"${BuildConfig.SDK_VERSION}\""))
         assertTrue(beacon, beacon.contains("\"psw\":\"ExoPlayer\",\"psv\":\"2.17.0\""))
         assertEquals(1, bridge.removeCount)
     }

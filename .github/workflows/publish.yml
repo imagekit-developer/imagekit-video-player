@@ -20,6 +20,16 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Check the tag matches package.json
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          VERSION=$(node -p "require('./packages/video-player/package.json').version")
+          if [ "$TAG" != "@imagekit/video-player@$VERSION" ]; then
+            echo "::error::Tag $TAG does not match version $VERSION in packages/video-player/package.json"
+            exit 1
+          fi
+
       - name: Enable Corepack
         run: corepack enable
 

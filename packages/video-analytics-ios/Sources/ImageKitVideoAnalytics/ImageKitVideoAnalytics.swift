@@ -14,7 +14,7 @@ import UIKit
 /// ```
 public enum ImageKitVideoAnalytics {
     /// This SDK's version, reported as `imagekit_plugin_version`.
-    public static let version = "0.1.0"
+    public static let version = "1.0.0-beta.10" // x-release-please-version
 
     static let integrationName = "imagekit-video-analytics-ios"
 
