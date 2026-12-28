@@ -30,6 +30,25 @@ env:
   SIMULATOR: platform=iOS Simulator,name=iPhone 17,OS=26.5
 
 jobs:
+  release-path:
+    name: Package.swift change is releasable
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      # release-please only looks at packages/video-analytics-ios for iOS, and Package.swift has to stay at the root.
+      - name: Check that Package.swift changes come with a change in the iOS package
+        run: |
+          CHANGED=$(git diff --name-only HEAD^1 HEAD)
+          if grep -qx 'Package.swift' <<< "$CHANGED" && ! grep -q '^packages/video-analytics-ios/' <<< "$CHANGED"; then
+            echo "::error file=Package.swift::Also change a file in packages/video-analytics-ios (such as its README), in the same commit. Otherwise release-please won't release this change."
+            exit 1
+          fi
+
   test:
     name: Tests and builds
     runs-on: macos-26
